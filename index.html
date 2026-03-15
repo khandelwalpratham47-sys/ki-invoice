@@ -19,6 +19,7 @@
 <link rel="apple-touch-icon" href="icon-192.png"/>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
 <style>
 /* ── Reset ── */
@@ -1267,39 +1268,61 @@ function downloadPDF() {
 }
 
 // ══════════════════════════════════════════
-//  BILL HISTORY — localStorage
+//  SUPABASE — Cloud Storage
 // ══════════════════════════════════════════
-var HIST_KEY = 'ki_invoices_v1';
+var SUPA_URL  = 'https://yuwjecvrkimejgaex2oy.supabase.co';
+var SUPA_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1d2plY3Zya3RtZWpnYWV4em95Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM1NDcyOTksImV4cCI6MjA4OTEyMzI5OX0.23Lm0bnQh-bzHlSCfXMm4noCeo9UTu3fexC_X_BvhhM';
+var sb = null;
 
-function saveToHistory(invNo, invDate, buyer, gstin, total) {
-  var history = getHistory();
-  var record = {
-    id:     Date.now(),
-    invNo:  invNo,
-    date:   invDate,
-    buyer:  buyer  || '(No name)',
-    gstin:  gstin  || '',
-    total:  total  || '₹0.00'
-  };
-  history.unshift(record); // newest first
-  localStorage.setItem(HIST_KEY, JSON.stringify(history));
+// Init Supabase client once page loads
+document.addEventListener('DOMContentLoaded', function() {
+  try {
+    sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
+    console.log('Supabase connected ✓');
+  } catch(e) {
+    console.error('Supabase init failed:', e);
+  }
+});
+
+// ── Helper: show loading state in a list ──
+function listLoading(elId) {
+  var el = document.getElementById(elId);
+  if (el) el.innerHTML = '<div class="hist-empty"><div>⏳</div><div>Loading from cloud…</div></div>';
 }
 
-function getHistory() {
-  try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); }
-  catch(e) { return []; }
+// ══════════════════════════════════════════
+//  BILL HISTORY — Supabase
+// ══════════════════════════════════════════
+function saveToHistory(invNo, invDate, buyer, gstin, total) {
+  if (!sb) { toast('Cloud not ready, try again'); return; }
+  sb.from('invoices').insert({
+    inv_no:     invNo  || '',
+    inv_date:   invDate|| '',
+    buyer_name: buyer  || '(No name)',
+    buyer_gstin:gstin  || '',
+    total:      total  || '₹0.00'
+  }).then(function(res) {
+    if (res.error) console.error('Save history error:', res.error);
+    else console.log('Invoice saved to cloud ✓');
+  });
 }
 
 function deleteFromHistory(id) {
-  var history = getHistory().filter(function(r){ return r.id !== id; });
-  localStorage.setItem(HIST_KEY, JSON.stringify(history));
-  renderHistory();
+  if (!sb) return;
+  if (!confirm('Delete this bill record?')) return;
+  sb.from('invoices').delete().eq('id', id).then(function(res) {
+    if (res.error) { alert('Delete failed: ' + res.error.message); return; }
+    renderHistory();
+  });
 }
 
 function clearAllHistory() {
-  if (!confirm('Delete ALL saved bill history? This cannot be undone.')) return;
-  localStorage.removeItem(HIST_KEY);
-  renderHistory();
+  if (!sb) return;
+  if (!confirm('Delete ALL bill history from the cloud? This cannot be undone.')) return;
+  sb.from('invoices').delete().neq('id', 0).then(function(res) {
+    if (res.error) { alert('Clear failed: ' + res.error.message); return; }
+    renderHistory();
+  });
 }
 
 function openHistory() {
@@ -1315,68 +1338,70 @@ function closeHistory() {
 }
 
 function renderHistory() {
-  var query   = (document.getElementById('hist-search').value || '').toLowerCase();
-  var history = getHistory();
-
-  /* Filter by search */
-  var filtered = history.filter(function(r) {
-    return (r.buyer  || '').toLowerCase().indexOf(query) > -1 ||
-           (r.invNo  || '').toLowerCase().indexOf(query) > -1 ||
-           (r.gstin  || '').toLowerCase().indexOf(query) > -1;
-  });
-
-  /* Update count */
-  var countEl = document.getElementById('hist-count');
-  countEl.textContent = history.length + ' bill' + (history.length !== 1 ? 's' : '') + ' saved' +
-    (filtered.length !== history.length ? ' · ' + filtered.length + ' match' : '');
-
-  /* Render list */
-  var list = document.getElementById('hist-list');
-  if (filtered.length === 0) {
-    list.innerHTML = '<div class="hist-empty">' +
-      '<div>📋</div>' +
-      '<div>' + (history.length === 0
-        ? 'No bills saved yet.<br>Download a PDF to save your first bill.'
-        : 'No results for "' + escHtml(query) + '"') +
-      '</div></div>';
+  if (!sb) {
+    document.getElementById('hist-list').innerHTML =
+      '<div class="hist-empty"><div>⚠️</div><div>Cloud not connected.<br>Check your internet.</div></div>';
     return;
   }
+  listLoading('hist-list');
+  var query = (document.getElementById('hist-search').value || '').toLowerCase();
 
-  var html = '';
-  for (var i = 0; i < filtered.length; i++) {
-    var r = filtered[i];
-    html += '<div class="hcard">' +
-      '<div class="hcard-top">' +
-        '<span class="hcard-no">🧾 ' + escHtml(r.invNo) + '</span>' +
-        '<span class="hcard-amt">' + escHtml(r.total) + '</span>' +
-        '<button class="hcard-del" onclick="deleteFromHistory(' + r.id + ')" title="Delete this record">✕</button>' +
-      '</div>' +
-      '<div class="hcard-buyer">👤 ' + escHtml(r.buyer) + (r.gstin ? ' &nbsp;·&nbsp; <span style="color:#1e4d8c;font-size:11.5px;">' + escHtml(r.gstin) + '</span>' : '') + '</div>' +
-      '<div class="hcard-date">📅 ' + escHtml(r.date) + '</div>' +
-    '</div>';
-  }
-  list.innerHTML = html;
-}
+  sb.from('invoices')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .then(function(res) {
+      if (res.error) {
+        document.getElementById('hist-list').innerHTML =
+          '<div class="hist-empty"><div>❌</div><div>Error: ' + escHtml(res.error.message) + '</div></div>';
+        return;
+      }
+      var all = res.data || [];
+      var filtered = query ? all.filter(function(r) {
+        return (r.buyer_name  ||'').toLowerCase().indexOf(query) > -1 ||
+               (r.inv_no      ||'').toLowerCase().indexOf(query) > -1 ||
+               (r.buyer_gstin ||'').toLowerCase().indexOf(query) > -1;
+      }) : all;
 
-function escHtml(s) {
-  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+      // Update count
+      document.getElementById('hist-count').textContent =
+        all.length + ' bill' + (all.length !== 1 ? 's' : '') + ' saved' +
+        (filtered.length !== all.length ? ' · ' + filtered.length + ' match' : '') +
+        ' · ☁️ Cloud';
+
+      var list = document.getElementById('hist-list');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="hist-empty"><div>📋</div><div>' +
+          (all.length === 0
+            ? 'No bills saved yet.<br>Download a PDF to save your first bill.'
+            : 'No results for "' + escHtml(query) + '"') +
+          '</div></div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < filtered.length; i++) {
+        var r = filtered[i];
+        // Format date nicely
+        var dt = r.inv_date || (r.created_at ? r.created_at.slice(0,10) : '');
+        html += '<div class="hcard">' +
+          '<div class="hcard-top">' +
+            '<span class="hcard-no">🧾 ' + escHtml(r.inv_no) + '</span>' +
+            '<span class="hcard-amt">' + escHtml(r.total) + '</span>' +
+            '<button class="hcard-del" onclick="deleteFromHistory(' + r.id + ')" title="Delete">✕</button>' +
+          '</div>' +
+          '<div class="hcard-buyer">👤 ' + escHtml(r.buyer_name) +
+            (r.buyer_gstin ? ' &nbsp;·&nbsp; <span style="color:#1e4d8c;font-size:11.5px;">' + escHtml(r.buyer_gstin) + '</span>' : '') +
+          '</div>' +
+          '<div class="hcard-date">📅 ' + escHtml(dt) + '</div>' +
+        '</div>';
+      }
+      list.innerHTML = html;
+    });
 }
 
 // ══════════════════════════════════════════
-//  PARTY BOOK — localStorage
+//  PARTY BOOK — Supabase
 // ══════════════════════════════════════════
-var PB_KEY = 'ki_parties_v1';
 
-function getParties() {
-  try { return JSON.parse(localStorage.getItem(PB_KEY) || '[]'); }
-  catch(e) { return []; }
-}
-
-function saveParties(list) {
-  localStorage.setItem(PB_KEY, JSON.stringify(list));
-}
-
-/* Open panel */
 function openPartyBook() {
   document.getElementById('pb-overlay').style.display = 'block';
   document.getElementById('pb-panel').style.display   = 'flex';
@@ -1385,23 +1410,20 @@ function openPartyBook() {
   renderParties();
 }
 
-/* Close panel */
 function closePartyBook() {
   document.getElementById('pb-overlay').style.display = 'none';
   document.getElementById('pb-panel').style.display   = 'none';
 }
 
-/* Show add/edit form */
 function showAddPartyForm(party) {
-  var form = document.getElementById('pb-form');
-  form.style.display = 'block';
+  document.getElementById('pb-form').style.display = 'block';
   document.getElementById('pb-form-title').textContent = party ? 'Edit Party' : 'Add New Party';
-  document.getElementById('pb-edit-id').value    = party ? party.id    : '';
-  document.getElementById('pb-f-name').value     = party ? party.name    : '';
-  document.getElementById('pb-f-gstin').value    = party ? party.gstin   : '';
-  document.getElementById('pb-f-addr').value     = party ? party.addr    : '';
-  document.getElementById('pb-f-state').value    = party ? party.state   : '';
-  document.getElementById('pb-f-contact').value  = party ? party.contact : '';
+  document.getElementById('pb-edit-id').value   = party ? party.id      : '';
+  document.getElementById('pb-f-name').value    = party ? party.name    : '';
+  document.getElementById('pb-f-gstin').value   = party ? party.gstin   : '';
+  document.getElementById('pb-f-addr').value    = party ? party.addr    : '';
+  document.getElementById('pb-f-state').value   = party ? party.state   : '';
+  document.getElementById('pb-f-contact').value = party ? party.contact : '';
   document.getElementById('pb-f-name').focus();
 }
 
@@ -1409,149 +1431,154 @@ function hideAddPartyForm() {
   document.getElementById('pb-form').style.display = 'none';
 }
 
-/* Save new or edited party */
 function saveParty() {
+  if (!sb) { toast('Cloud not ready'); return; }
   var name = document.getElementById('pb-f-name').value.trim();
   if (!name) { alert('Party name is required.'); document.getElementById('pb-f-name').focus(); return; }
 
-  var parties = getParties();
-  var editId  = document.getElementById('pb-edit-id').value;
-  var record  = {
-    id:      editId ? parseInt(editId) : Date.now(),
+  var record = {
     name:    name,
     gstin:   document.getElementById('pb-f-gstin').value.trim().toUpperCase(),
     addr:    document.getElementById('pb-f-addr').value.trim(),
     state:   document.getElementById('pb-f-state').value.trim(),
     contact: document.getElementById('pb-f-contact').value.trim()
   };
+  var editId = document.getElementById('pb-edit-id').value;
 
-  if (editId) {
-    /* Update existing */
-    for (var i = 0; i < parties.length; i++) {
-      if (parties[i].id === record.id) { parties[i] = record; break; }
-    }
-  } else {
-    parties.unshift(record); /* newest first */
-  }
+  var promise = editId
+    ? sb.from('parties').update(record).eq('id', parseInt(editId))
+    : sb.from('parties').insert(record);
 
-  saveParties(parties);
-  hideAddPartyForm();
-  renderParties();
-  toast(editId ? 'Party updated!' : 'Party saved!');
+  promise.then(function(res) {
+    if (res.error) { alert('Save failed: ' + res.error.message); return; }
+    hideAddPartyForm();
+    renderParties();
+    toast(editId ? 'Party updated! ☁️' : 'Party saved! ☁️');
+  });
 }
 
-/* Delete a party */
 function deleteParty(id) {
+  if (!sb) return;
   if (!confirm('Remove this party from Party Book?')) return;
-  saveParties(getParties().filter(function(p){ return p.id !== id; }));
-  renderParties();
+  sb.from('parties').delete().eq('id', id).then(function(res) {
+    if (res.error) { alert('Delete failed: ' + res.error.message); return; }
+    renderParties();
+  });
 }
 
-/* Load party into buyer form */
 function useParty(id) {
-  var parties = getParties();
-  for (var i = 0; i < parties.length; i++) {
-    if (parties[i].id === id) {
-      var p = parties[i];
-      document.getElementById('buyer-name').value    = p.name    || '';
-      document.getElementById('buyer-gstin').value   = p.gstin   || '';
-      document.getElementById('buyer-addr').value    = p.addr    || '';
-      document.getElementById('buyer-state').value   = p.state   || '';
-      document.getElementById('buyer-contact').value = p.contact || '';
-      autoDetectGST();
-      closePartyBook();
-      toast('Loaded: ' + p.name);
-      break;
-    }
-  }
+  if (!sb) return;
+  sb.from('parties').select('*').eq('id', id).single().then(function(res) {
+    if (res.error || !res.data) { alert('Could not load party.'); return; }
+    var p = res.data;
+    document.getElementById('buyer-name').value    = p.name    || '';
+    document.getElementById('buyer-gstin').value   = p.gstin   || '';
+    document.getElementById('buyer-addr').value    = p.addr    || '';
+    document.getElementById('buyer-state').value   = p.state   || '';
+    document.getElementById('buyer-contact').value = p.contact || '';
+    autoDetectGST();
+    closePartyBook();
+    toast('Loaded: ' + p.name);
+  });
 }
 
-/* Save current buyer form as a new party */
 function saveCurrentBuyerAsParty() {
+  if (!sb) { toast('Cloud not ready'); return; }
   var name = document.getElementById('buyer-name').value.trim();
   if (!name) { alert('Please fill in the Buyer Name first.'); return; }
 
-  /* Check if already exists */
-  var parties = getParties();
-  for (var i = 0; i < parties.length; i++) {
-    if (parties[i].name.toLowerCase() === name.toLowerCase()) {
-      if (!confirm('"' + name + '" already exists in Party Book. Update their details?')) return;
-      parties[i].gstin   = document.getElementById('buyer-gstin').value.trim().toUpperCase();
-      parties[i].addr    = document.getElementById('buyer-addr').value.trim();
-      parties[i].state   = document.getElementById('buyer-state').value.trim();
-      parties[i].contact = document.getElementById('buyer-contact').value.trim();
-      saveParties(parties);
-      toast('Party updated: ' + name);
-      return;
+  // Check if party with same name already exists
+  sb.from('parties').select('id').ilike('name', name).then(function(res) {
+    var existing = res.data && res.data.length > 0 ? res.data[0] : null;
+    var record = {
+      name:    name,
+      gstin:   document.getElementById('buyer-gstin').value.trim().toUpperCase(),
+      addr:    document.getElementById('buyer-addr').value.trim(),
+      state:   document.getElementById('buyer-state').value.trim(),
+      contact: document.getElementById('buyer-contact').value.trim()
+    };
+    if (existing) {
+      if (!confirm('"' + name + '" already exists. Update their details?')) return;
+      sb.from('parties').update(record).eq('id', existing.id).then(function(r) {
+        if (r.error) { alert('Update failed: ' + r.error.message); return; }
+        toast('Party updated: ' + name + ' ☁️');
+      });
+    } else {
+      sb.from('parties').insert(record).then(function(r) {
+        if (r.error) { alert('Save failed: ' + r.error.message); return; }
+        toast('Party saved: ' + name + ' ☁️');
+      });
     }
-  }
-
-  /* New party */
-  parties.unshift({
-    id:      Date.now(),
-    name:    name,
-    gstin:   document.getElementById('buyer-gstin').value.trim().toUpperCase(),
-    addr:    document.getElementById('buyer-addr').value.trim(),
-    state:   document.getElementById('buyer-state').value.trim(),
-    contact: document.getElementById('buyer-contact').value.trim()
   });
-  saveParties(parties);
-  toast('Party saved: ' + name);
 }
 
-/* Render party list */
 function renderParties() {
-  var query   = (document.getElementById('pb-search').value || '').toLowerCase();
-  var parties = getParties();
-  var filtered = parties.filter(function(p) {
-    return (p.name  ||'').toLowerCase().indexOf(query) > -1 ||
-           (p.gstin ||'').toLowerCase().indexOf(query) > -1 ||
-           (p.state ||'').toLowerCase().indexOf(query) > -1;
-  });
-
-  /* Count */
-  document.getElementById('pb-count').textContent =
-    parties.length + ' part' + (parties.length === 1 ? 'y' : 'ies') + ' saved' +
-    (filtered.length !== parties.length ? ' · ' + filtered.length + ' match' : '');
-
-  var list = document.getElementById('pb-list');
-
-  if (filtered.length === 0) {
-    list.innerHTML = '<div class="hist-empty">' +
-      '<div>👥</div>' +
-      '<div>' + (parties.length === 0
-        ? 'No parties saved yet.<br>Click <b>＋ Add Party</b> or use <b>💾 Save as Party</b><br>in the Buyer section.'
-        : 'No results for "' + escHtml(query) + '"') +
-      '</div></div>';
+  if (!sb) {
+    document.getElementById('pb-list').innerHTML =
+      '<div class="hist-empty"><div>⚠️</div><div>Cloud not connected.</div></div>';
     return;
   }
+  listLoading('pb-list');
+  var query = (document.getElementById('pb-search').value || '').toLowerCase();
 
-  var html = '';
-  for (var i = 0; i < filtered.length; i++) {
-    var p = filtered[i];
-    var addrShort = (p.addr || '').replace(/\n/g,' ');
-    html +=
-      '<div class="pcard" onclick="useParty(' + p.id + ')" title="Click to load into invoice">' +
-        '<div class="pcard-top">' +
-          '<div>' +
-            '<div class="pcard-name">' + escHtml(p.name) + '</div>' +
-            (p.gstin ? '<div class="pcard-gstin">' + escHtml(p.gstin) + '</div>' : '') +
-          '</div>' +
-          '<div class="pcard-actions" onclick="event.stopPropagation()">' +
-            '<button class="pcard-btn pcard-use" onclick="useParty(' + p.id + ')">⚡ Use</button>' +
-            '<button class="pcard-btn pcard-edit" onclick="showAddPartyForm(' + escAttr(p) + ')">✏️</button>' +
-            '<button class="pcard-btn pcard-del" onclick="deleteParty(' + p.id + ')">✕</button>' +
-          '</div>' +
-        '</div>' +
-        (addrShort ? '<div class="pcard-addr">📍 ' + escHtml(addrShort) + '</div>' : '') +
-        '<div class="pcard-meta">' +
-          (p.state   ? '🏛 ' + escHtml(p.state)   + '&nbsp;&nbsp;' : '') +
-          (p.contact ? '📞 ' + escHtml(p.contact) : '') +
-        '</div>' +
-      '</div>';
-  }
-  list.innerHTML = html;
+  sb.from('parties')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .then(function(res) {
+      if (res.error) {
+        document.getElementById('pb-list').innerHTML =
+          '<div class="hist-empty"><div>❌</div><div>' + escHtml(res.error.message) + '</div></div>';
+        return;
+      }
+      var all = res.data || [];
+      var filtered = query ? all.filter(function(p) {
+        return (p.name  ||'').toLowerCase().indexOf(query) > -1 ||
+               (p.gstin ||'').toLowerCase().indexOf(query) > -1 ||
+               (p.state ||'').toLowerCase().indexOf(query) > -1;
+      }) : all;
+
+      document.getElementById('pb-count').textContent =
+        all.length + ' part' + (all.length === 1 ? 'y' : 'ies') + ' saved' +
+        (filtered.length !== all.length ? ' · ' + filtered.length + ' match' : '') +
+        ' · ☁️ Cloud';
+
+      var list = document.getElementById('pb-list');
+      if (filtered.length === 0) {
+        list.innerHTML = '<div class="hist-empty"><div>👥</div><div>' +
+          (all.length === 0
+            ? 'No parties saved yet.<br>Click <b>＋ Add Party</b> or use <b>💾 Save as Party</b> in the Buyer section.'
+            : 'No results for "' + escHtml(query) + '"') +
+          '</div></div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < filtered.length; i++) {
+        var p = filtered[i];
+        var addrShort = (p.addr || '').replace(/\n/g,' ');
+        html +=
+          '<div class="pcard" onclick="useParty(' + p.id + ')" title="Click to load">' +
+            '<div class="pcard-top">' +
+              '<div>' +
+                '<div class="pcard-name">' + escHtml(p.name) + '</div>' +
+                (p.gstin ? '<div class="pcard-gstin">' + escHtml(p.gstin) + '</div>' : '') +
+              '</div>' +
+              '<div class="pcard-actions" onclick="event.stopPropagation()">' +
+                '<button class="pcard-btn pcard-use" onclick="useParty(' + p.id + ')">⚡ Use</button>' +
+                '<button class="pcard-btn pcard-edit" onclick="showAddPartyForm(' + escAttr(p) + ')">✏️</button>' +
+                '<button class="pcard-btn pcard-del" onclick="deleteParty(' + p.id + ')">✕</button>' +
+              '</div>' +
+            '</div>' +
+            (addrShort ? '<div class="pcard-addr">📍 ' + escHtml(addrShort) + '</div>' : '') +
+            '<div class="pcard-meta">' +
+              (p.state   ? '🏛 ' + escHtml(p.state) + '&nbsp;&nbsp;' : '') +
+              (p.contact ? '📞 ' + escHtml(p.contact) : '') +
+            '</div>' +
+          '</div>';
+      }
+      list.innerHTML = html;
+    });
 }
+
 
 /* Helper: pass party object into inline onclick safely */
 function escAttr(p) {
