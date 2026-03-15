@@ -1,0 +1,25 @@
+{
+  "name": "K Industries — GST Invoice",
+  "short_name": "KI Invoice",
+  "description": "GST Invoice Generator for K Industries",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0f2044",
+  "theme_color": "#0f2044",
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["business", "finance", "productivity"]
+}

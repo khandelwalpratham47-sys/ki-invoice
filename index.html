@@ -1,0 +1,1574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0"/>
+<title>K Industries — GST Invoice</title>
+
+<!-- PWA Meta Tags -->
+<meta name="application-name" content="KI Invoice"/>
+<meta name="description" content="GST Invoice Generator by K Industries"/>
+<meta name="theme-color" content="#0f2044"/>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="KI Invoice"/>
+<link rel="manifest" href="manifest.json"/>
+
+<!-- Icons (emoji fallback — real icon from manifest) -->
+<link rel="apple-touch-icon" href="icon-192.png"/>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+<style>
+/* ── Reset ── */
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'DM Sans',Arial,sans-serif;background:#e8edf5;color:#1e293b;font-size:14px;}
+
+/* ── App Bar ── */
+.bar{background:linear-gradient(135deg,#0a1628,#1e4d8c);padding:14px 28px;display:flex;align-items:center;gap:12px;box-shadow:0 4px 20px rgba(0,0,0,.2);}
+.bar-ico{width:36px;height:36px;background:#f59e0b;border-radius:8px;display:grid;place-items:center;font-size:18px;flex-shrink:0;}
+.bar h1{color:#fff;font-size:17px;font-weight:700;}
+.bar p{color:rgba(255,255,255,.55);font-size:11.5px;}
+
+/* ── Page ── */
+.page{max-width:920px;margin:24px auto;padding:0 16px 60px;}
+
+/* ── Card ── */
+.card{background:#fff;border-radius:10px;box-shadow:0 4px 20px rgba(14,30,60,.09);margin-bottom:16px;overflow:hidden;}
+.ch{background:linear-gradient(90deg,#0f2044,#1e4d8c);padding:11px 20px;color:#fff;font-weight:700;font-size:12px;letter-spacing:.7px;text-transform:uppercase;}
+.cb{padding:20px;}
+
+/* ── Grid ── */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.g2.full{grid-column:1/-1;}
+.fg{display:flex;flex-direction:column;gap:5px;}
+.fg label{font-size:10.5px;font-weight:700;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;}
+
+/* ── Inputs — NO width:100% globally ── */
+.inp{padding:8px 11px;border:1.5px solid #dde3ed;border-radius:7px;font-family:inherit;font-size:13px;color:#1e293b;background:#f8fafc;outline:none;transition:border-color .2s,box-shadow .2s;}
+.inp:focus{border-color:#3b82d4;background:#fff;box-shadow:0 0 0 3px rgba(59,130,212,.12);}
+.inp-full{width:100%;}
+.inp-ro{background:#f0f6ff;color:#1e4d8c;font-weight:600;cursor:default;}
+textarea.inp{resize:vertical;min-height:64px;}
+
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:9px 18px;border-radius:7px;border:none;cursor:pointer;font-family:inherit;font-size:13px;font-weight:600;transition:all .2s;}
+.btn-ghost{background:#fff;border:1.5px solid #dde3ed;color:#475569;}
+.btn-ghost:hover{background:#f1f5f9;}
+.btn-red{background:#fff;border:1.5px solid #fca5a5;color:#dc2626;}
+.btn-red:hover{background:#fef2f2;}
+.btn-wa{background:linear-gradient(135deg,#128C7E,#25D366);color:#fff;}
+.btn-wa:hover{transform:translateY(-1px);}
+.btn-em{background:linear-gradient(135deg,#047857,#059669);color:#fff;box-shadow:0 3px 10px rgba(5,150,105,.28);}
+.btn-em:hover{transform:translateY(-1px);}
+.btn-pdf{background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;box-shadow:0 3px 10px rgba(245,158,11,.28);}
+.btn-pdf:hover{transform:translateY(-1px);}
+.btn-reset{background:#fff;border:1.5px solid #dde3ed;color:#475569;}
+.btn-reset:hover{background:#f1f5f9;}
+
+/* ── Seller badge ── */
+.seller-badge{background:#f0f6ff;border-radius:0 0 10px 10px;padding:18px 20px;}
+
+/* ── Line Items Table ── */
+.tbl-wrap{overflow-x:auto;}
+table.lt{width:100%;border-collapse:collapse;}
+table.lt thead tr{background:linear-gradient(90deg,#0f2044,#1e4d8c);}
+table.lt thead th{padding:10px 8px;color:#fff;font-size:11px;font-weight:600;letter-spacing:.4px;text-transform:uppercase;text-align:left;white-space:nowrap;}
+table.lt tbody tr{border-bottom:1px solid #eef2f8;}
+table.lt tbody tr:hover{background:#f5f8ff;}
+table.lt tbody td{padding:8px 6px;vertical-align:top;}
+
+/* ── Item cell inputs ── */
+.ic{padding:7px 9px;border:1.5px solid #dde3ed;border-radius:6px;font-family:inherit;font-size:13px;color:#1e293b;background:#fff;outline:none;}
+.ic:focus{border-color:#3b82d4;box-shadow:0 0 0 2px rgba(59,130,212,.1);}
+.ic-desc{display:block;width:100%;margin-bottom:6px;font-weight:600;}
+.ic-sn{flex:1;font-size:12px;padding:5px 8px;min-width:0;}
+.ic-sel{flex:1;font-size:12px;padding:5px 8px;min-width:0;border:1.5px solid #dde3ed;border-radius:6px;font-family:inherit;background:#fff;color:#1e293b;outline:none;cursor:pointer;}
+.ic-num{width:100%;text-align:right;}
+.sub-row{display:flex;align-items:center;gap:6px;margin-bottom:6px;}
+.sub-lbl{font-size:10px;font-weight:700;color:#94a3b8;text-transform:uppercase;white-space:nowrap;min-width:28px;}
+.amt-cell{text-align:right;font-weight:700;color:#0f2044;white-space:nowrap;padding-top:12px;}
+.del-btn{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:15px;padding:4px;border-radius:5px;line-height:1;transition:color .2s;}
+.del-btn:hover{color:#dc2626;background:#fef2f2;}
+
+/* ── GST toggle ── */
+.gst-bar{display:flex;border:1.5px solid #93c5fd;border-radius:7px;overflow:hidden;width:fit-content;}
+.gst-btn{padding:7px 16px;border:none;background:#fff;color:#1e4d8c;font-family:inherit;font-size:12.5px;font-weight:600;cursor:pointer;transition:all .18s;}
+.gst-btn+.gst-btn{border-left:1.5px solid #bfdbfe;}
+.gst-btn.on{background:#1e4d8c;color:#fff;}
+
+/* ── Totals ── */
+.tot-wrap{display:flex;justify-content:flex-end;padding:4px 20px 16px;}
+.tot-tbl{width:100%;max-width:340px;border-collapse:collapse;}
+.tot-tbl td{padding:5px 0;font-size:13.5px;}
+.tot-tbl td:first-child{color:#475569;padding-right:16px;}
+.tot-tbl td:last-child{text-align:right;font-weight:600;}
+.tot-tbl .gst-row td{color:#059669;font-size:13px;}
+.tot-tbl .grand td{font-size:16px;font-weight:800;color:#0f2044;padding-top:10px;border-top:2.5px solid #1e4d8c;}
+
+/* ── Sig ── */
+.sig-wrap{border:1.5px solid #dde3ed;border-radius:8px;overflow:hidden;}
+.sig-wrap canvas{display:block;cursor:crosshair;touch-action:none;background:#fff;}
+.sig-ctrl{display:flex;gap:8px;padding:7px 12px;border-top:1px solid #dde3ed;background:#fff;flex-wrap:wrap;align-items:center;font-size:11.5px;color:#475569;}
+
+/* ── Actions ── */
+.actions{display:flex;justify-content:flex-end;gap:10px;flex-wrap:wrap;padding-top:20px;}
+
+/* ── Toast ── */
+.toast{position:fixed;bottom:22px;right:22px;background:#059669;color:#fff;padding:11px 20px;border-radius:8px;font-size:13px;font-weight:600;box-shadow:0 6px 24px rgba(0,0,0,.18);opacity:0;transform:translateY(10px);transition:opacity .3s,transform .3s;z-index:9999;pointer-events:none;}
+.toast.show{opacity:1;transform:translateY(0);}
+
+/* ── Hint ── */
+.hint{font-size:10.5px;color:#94a3b8;margin-top:4px;}
+.sec-lbl{font-size:10.5px;font-weight:700;color:#1e4d8c;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px;display:block;}
+
+/* ── History Button ── */
+.hist-btn{background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.3);color:#fff;padding:8px 16px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;transition:background .2s;}
+.hist-btn:hover{background:rgba(255,255,255,.25);}
+
+/* ── History Cards ── */
+.hcard{background:#f8fafc;border:1.5px solid #e2e8f0;border-radius:8px;padding:12px 14px;margin-bottom:10px;transition:border-color .2s;}
+.hcard:hover{border-color:#93c5fd;background:#eff6ff;}
+.hcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px;}
+.hcard-no{font-size:13px;font-weight:700;color:#0f2044;}
+.hcard-amt{font-size:13px;font-weight:700;color:#059669;white-space:nowrap;}
+.hcard-buyer{font-size:12.5px;color:#475569;margin-bottom:3px;}
+.hcard-date{font-size:11.5px;color:#94a3b8;}
+.hcard-del{background:none;border:none;cursor:pointer;color:#cbd5e1;font-size:14px;padding:2px 5px;border-radius:4px;line-height:1;transition:color .2s;}
+.hcard-del:hover{color:#dc2626;background:#fef2f2;}
+.hist-empty{text-align:center;padding:48px 20px;color:#94a3b8;}
+.hist-empty div:first-child{font-size:36px;margin-bottom:10px;}
+.hist-empty div:last-child{font-size:13px;}
+
+/* ── Party Book ── */
+.pb-inp{width:100%;padding:8px 11px;border:1.5px solid #fcd34d;border-radius:7px;font-family:inherit;font-size:13px;color:#1e293b;background:#fff;outline:none;transition:border-color .2s;}
+.pb-inp:focus{border-color:#d97706;box-shadow:0 0 0 3px rgba(217,119,6,.12);}
+.pcard{background:#fffbeb;border:1.5px solid #fde68a;border-radius:8px;padding:12px 14px;margin-bottom:10px;cursor:pointer;transition:all .18s;}
+.pcard:hover{border-color:#f59e0b;background:#fef3c7;transform:translateX(3px);}
+.pcard-top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;}
+.pcard-name{font-size:13.5px;font-weight:700;color:#0f2044;}
+.pcard-gstin{font-size:11.5px;color:#1e4d8c;font-weight:600;}
+.pcard-addr{font-size:12px;color:#475569;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:340px;}
+.pcard-meta{font-size:11px;color:#94a3b8;}
+.pcard-actions{display:flex;gap:6px;flex-shrink:0;}
+.pcard-btn{background:none;border:1.5px solid;border-radius:6px;cursor:pointer;font-family:inherit;font-size:11.5px;font-weight:600;padding:4px 10px;transition:all .18s;}
+.pcard-use{border-color:#059669;color:#059669;}
+.pcard-use:hover{background:#d1fae5;}
+.pcard-edit{border-color:#d97706;color:#d97706;}
+.pcard-edit:hover{background:#fef3c7;}
+.pcard-del{border-color:#fca5a5;color:#dc2626;}
+.pcard-del:hover{background:#fef2f2;}
+
+/* ══════════════════════════════════════
+   MOBILE RESPONSIVE
+══════════════════════════════════════ */
+
+/* Tablet (≤768px) */
+@media(max-width:768px){
+  .bar{padding:12px 16px;gap:10px;flex-wrap:nowrap;}
+  .bar h1{font-size:14px;}
+  .bar p{display:none;}
+  .hist-btn{padding:7px 11px;font-size:11.5px;}
+  .page{padding:12px 12px 80px;}
+  .cb{padding:16px 14px;}
+  .g2{grid-template-columns:1fr 1fr;gap:12px;}
+  .ch{padding:10px 14px;font-size:11px;}
+  .actions{gap:8px;}
+  .btn{padding:9px 14px;font-size:12.5px;}
+}
+
+/* Mobile (≤480px) */
+@media(max-width:480px){
+  /* App bar — stack title + buttons */
+  .bar{padding:10px 12px;flex-wrap:wrap;gap:8px;}
+  .bar-title-wrap{flex:1;min-width:0;}
+  .bar h1{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .bar-buttons{display:flex;gap:6px;width:100%;}
+  .hist-btn{flex:1;padding:8px 6px;font-size:11px;text-align:center;justify-content:center;}
+
+  /* Page */
+  .page{padding:10px 10px 90px;}
+  .cb{padding:14px 12px;}
+
+  /* Forms */
+  .g2{grid-template-columns:1fr;}
+  .fg label{font-size:10px;}
+  .inp{font-size:13px;padding:8px 10px;}
+
+  /* Cards */
+  .ch{padding:10px 12px;font-size:11px;letter-spacing:.4px;}
+  .ch[style]{flex-direction:column;align-items:flex-start;gap:8px;}
+
+  /* Buyer card header buttons */
+  .buyer-header-btns{width:100%;display:flex;gap:6px;margin-top:4px;}
+  .buyer-header-btns button{flex:1;font-size:10.5px;padding:5px 8px;}
+
+  /* Seller badge */
+  .seller-badge{padding:14px 12px;}
+
+  /* Line items table — make it scrollable with min widths */
+  .tbl-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch;}
+  table.lt{min-width:560px;}
+  table.lt thead th{padding:8px 6px;font-size:10px;}
+  table.lt tbody td{padding:6px 4px;}
+  .ic{font-size:12px;padding:6px 7px;}
+  .ic-desc{font-size:12px;}
+
+  /* GST type toggle — stack on small screens */
+  .gst-bar{width:100%;}
+  .gst-btn{flex:1;padding:8px 6px;font-size:11.5px;text-align:center;}
+
+  /* Totals */
+  .tot-wrap{padding:4px 12px 14px;}
+  .tot-tbl td{font-size:13px;}
+  .tot-tbl .grand td{font-size:15px;}
+
+  /* Signature canvas */
+  .sig-wrap canvas{height:90px;}
+  .sig-ctrl{padding:6px 10px;gap:6px;font-size:11px;}
+
+  /* Action buttons — full width stacked */
+  .actions{flex-direction:column;gap:8px;padding-top:16px;}
+  .actions .btn{width:100%;justify-content:center;padding:12px;}
+
+  /* Panels (history + party) — full screen on mobile */
+  #hist-panel,#pb-panel{width:100vw !important;}
+
+  /* Party book form grid */
+  #pb-form .g2-pb{grid-template-columns:1fr !important;}
+
+  /* Toast — bottom center on mobile */
+  .toast{left:12px;right:12px;bottom:16px;text-align:center;}
+
+  /* Row add/remove buttons */
+  .row-actions-wrap{flex-direction:column;gap:8px;}
+  .row-actions-wrap .btn{width:100%;justify-content:center;}
+}
+
+/* Very small (≤360px) */
+@media(max-width:360px){
+  .bar h1{font-size:12px;}
+  .hist-btn{font-size:10px;padding:7px 4px;}
+  table.lt{min-width:500px;}
+}
+</style>
+</head>
+<body>
+
+<!-- App Bar -->
+<div class="bar">
+  <div class="bar-ico">🧾</div>
+  <div class="bar-title-wrap" style="flex:1;min-width:0;">
+    <h1>K Industries — GST Invoice</h1>
+    <p>Tally-style · Indian Standard · Per-product GST slab</p>
+  </div>
+  <div class="bar-buttons" style="display:flex;gap:8px;flex-shrink:0;">
+    <button class="hist-btn" onclick="openHistory()">📂 History</button>
+    <button class="hist-btn" style="background:rgba(245,158,11,.25);border-color:rgba(245,158,11,.5);" onclick="openPartyBook()">👥 Parties</button>
+  </div>
+</div>
+
+<!-- ══ HISTORY PANEL ══ -->
+<div id="hist-overlay" onclick="closeHistory()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;"></div>
+<div id="hist-panel" style="display:none;position:fixed;top:0;right:0;width:min(480px,100vw);height:100vh;background:#fff;z-index:1001;box-shadow:-8px 0 40px rgba(0,0,0,.18);display:flex;flex-direction:column;">
+  <!-- Panel Header -->
+  <div style="background:linear-gradient(90deg,#0f2044,#1e4d8c);padding:16px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+    <span style="font-size:20px;">📂</span>
+    <div style="flex:1;">
+      <div style="color:#fff;font-weight:700;font-size:15px;">Bill History</div>
+      <div style="color:rgba(255,255,255,.6);font-size:11px;" id="hist-count">Loading…</div>
+    </div>
+    <button onclick="closeHistory()" style="background:rgba(255,255,255,.15);border:none;color:#fff;font-size:18px;width:32px;height:32px;border-radius:6px;cursor:pointer;display:grid;place-items:center;">✕</button>
+  </div>
+
+  <!-- Search -->
+  <div style="padding:14px 16px 10px;border-bottom:1px solid #e2e8f0;flex-shrink:0;">
+    <input id="hist-search" type="text" placeholder="🔍  Search by party name or invoice no…"
+      oninput="renderHistory()"
+      style="width:100%;padding:9px 13px;border:1.5px solid #dde3ed;border-radius:8px;font-family:inherit;font-size:13px;outline:none;"/>
+  </div>
+
+  <!-- List -->
+  <div id="hist-list" style="flex:1;overflow-y:auto;padding:10px 14px;"></div>
+
+  <!-- Footer -->
+  <div style="padding:12px 16px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between;align-items:center;flex-shrink:0;">
+    <span style="font-size:12px;color:#94a3b8;">Saved locally on this device</span>
+    <button onclick="clearAllHistory()" style="background:#fff;border:1.5px solid #fca5a5;color:#dc2626;padding:6px 14px;border-radius:6px;font-family:inherit;font-size:12px;font-weight:600;cursor:pointer;">🗑 Clear All</button>
+  </div>
+</div>
+
+<!-- ══ PARTY BOOK PANEL ══ -->
+<div id="pb-overlay" onclick="closePartyBook()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:1000;"></div>
+<div id="pb-panel" style="display:none;position:fixed;top:0;left:0;width:min(520px,100vw);height:100vh;background:#fff;z-index:1001;box-shadow:8px 0 40px rgba(0,0,0,.18);flex-direction:column;">
+
+  <!-- Header -->
+  <div style="background:linear-gradient(90deg,#92400e,#d97706);padding:16px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+    <span style="font-size:20px;">👥</span>
+    <div style="flex:1;">
+      <div style="color:#fff;font-weight:700;font-size:15px;">Party Book</div>
+      <div style="color:rgba(255,255,255,.7);font-size:11px;" id="pb-count">0 parties saved</div>
+    </div>
+    <button onclick="closePartyBook()" style="background:rgba(255,255,255,.15);border:none;color:#fff;font-size:18px;width:32px;height:32px;border-radius:6px;cursor:pointer;display:grid;place-items:center;">✕</button>
+  </div>
+
+  <!-- Search + Add new button -->
+  <div style="padding:14px 16px 12px;border-bottom:1px solid #e2e8f0;flex-shrink:0;display:flex;gap:10px;">
+    <input id="pb-search" type="text" placeholder="🔍  Search parties…" oninput="renderParties()"
+      style="flex:1;padding:9px 13px;border:1.5px solid #dde3ed;border-radius:8px;font-family:inherit;font-size:13px;outline:none;"/>
+    <button onclick="showAddPartyForm()" id="pb-add-btn"
+      style="background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;border:none;padding:9px 16px;border-radius:8px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;white-space:nowrap;">
+      ＋ Add Party
+    </button>
+  </div>
+
+  <!-- Add / Edit Party Form (hidden by default) -->
+  <div id="pb-form" style="display:none;padding:16px;border-bottom:2px solid #fde68a;background:#fffbeb;flex-shrink:0;">
+    <div style="font-size:12px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.6px;margin-bottom:14px;" id="pb-form-title">Add New Party</div>
+    <input type="hidden" id="pb-edit-id" value=""/>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.5px;">Party Name *</label>
+        <input class="pb-inp" type="text" id="pb-f-name" placeholder="Kiran Enterprises"/>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.5px;">GSTIN/UIN</label>
+        <input class="pb-inp" type="text" id="pb-f-gstin" placeholder="29AAFFC8126N1ZZ" maxlength="15" oninput="this.value=this.value.toUpperCase()"/>
+      </div>
+      <div style="grid-column:1/-1;display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.5px;">Address</label>
+        <textarea class="pb-inp" id="pb-f-addr" placeholder="Street, City, PIN" style="min-height:56px;resize:vertical;"></textarea>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.5px;">State &amp; Code</label>
+        <input class="pb-inp" type="text" id="pb-f-state" placeholder="Rajasthan, Code : 08"/>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px;">
+        <label style="font-size:10.5px;font-weight:700;color:#92400e;text-transform:uppercase;letter-spacing:.5px;">Phone / Email</label>
+        <input class="pb-inp" type="text" id="pb-f-contact" placeholder="+91 98765 43210"/>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:14px;">
+      <button onclick="saveParty()"
+        style="flex:1;background:linear-gradient(135deg,#d97706,#f59e0b);color:#fff;border:none;padding:9px;border-radius:7px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;">
+        💾 Save Party
+      </button>
+      <button onclick="hideAddPartyForm()"
+        style="background:#fff;border:1.5px solid #dde3ed;color:#475569;padding:9px 16px;border-radius:7px;font-family:inherit;font-size:13px;font-weight:600;cursor:pointer;">
+        Cancel
+      </button>
+    </div>
+  </div>
+
+  <!-- Party List -->
+  <div id="pb-list" style="flex:1;overflow-y:auto;padding:10px 14px;"></div>
+
+  <!-- Footer -->
+  <div style="padding:12px 16px;border-top:1px solid #e2e8f0;flex-shrink:0;">
+    <span style="font-size:12px;color:#94a3b8;">Click any party to auto-fill the buyer details</span>
+  </div>
+</div>
+
+<div class="page">
+
+<!-- ══ Invoice Details ══ -->
+<div class="card">
+  <div class="ch">📄 Invoice Details</div>
+  <div class="cb">
+    <div class="g2">
+      <div class="fg">
+        <label>Invoice No.</label>
+        <input class="inp inp-full" type="text" id="inv-no" value="KI/001/25"/>
+      </div>
+      <div class="fg">
+        <label>Invoice Date</label>
+        <input class="inp inp-full" type="text" id="inv-date" placeholder="DD-MMM-YY"/>
+      </div>
+      <div class="fg" style="grid-column:1/-1;">
+        <label>Vehicle No. (optional)</label>
+        <input class="inp inp-full" type="text" id="vehicle-no" placeholder="e.g. GJ01AB1234"/>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Seller — Fixed ══ -->
+<input type="hidden" id="seller-name"    value="K Industries"/>
+<input type="hidden" id="seller-gstin"   value="24AAAGM0289C1ZP"/>
+<input type="hidden" id="seller-addr"    value="Surajpole Gate"/>
+<input type="hidden" id="seller-state"   value="Gujarat, Code : 24"/>
+<input type="hidden" id="seller-contact" value="+91 9588960138"/>
+<input type="hidden" id="sig-name"       value="Arjun Mahawat"/>
+<input type="hidden" id="sig-desig"      value="Proprietor"/>
+
+<div class="card">
+  <div class="ch">🏢 From (Seller) — Fixed</div>
+  <div class="seller-badge">
+    <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap;">
+      <div style="width:42px;height:42px;background:#1e4d8c;border-radius:10px;display:grid;place-items:center;font-size:20px;flex-shrink:0;">🏭</div>
+      <div>
+        <div style="font-size:15px;font-weight:700;color:#0f2044;">K Industries</div>
+        <div style="font-size:12.5px;color:#475569;margin-top:3px;">Surajpole Gate &nbsp;·&nbsp; +91 9588960138</div>
+        <div style="font-size:12px;color:#1e4d8c;font-weight:600;margin-top:3px;">GSTIN: 24AAAGM0289C1ZP &nbsp;·&nbsp; Gujarat, Code : 24</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Buyer ══ -->
+<div class="card">
+  <div class="ch" style="display:flex;align-items:center;justify-content:space-between;">
+    <span>👤 Buyer / Bill To</span>
+    <div style="display:flex;gap:8px;">
+      <button onclick="saveCurrentBuyerAsParty()"
+        style="background:rgba(255,255,255,.15);border:1.5px solid rgba(255,255,255,.35);color:#fff;padding:5px 12px;border-radius:6px;font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;">
+        💾 Save as Party
+      </button>
+      <button onclick="openPartyBook()"
+        style="background:rgba(245,158,11,.3);border:1.5px solid rgba(245,158,11,.6);color:#fff;padding:5px 12px;border-radius:6px;font-family:inherit;font-size:11.5px;font-weight:600;cursor:pointer;">
+        👥 Load Party
+      </button>
+    </div>
+  </div>
+  <div class="cb">
+    <div class="g2">
+      <div class="fg"><label>Buyer Name / Company</label><input class="inp inp-full" type="text" id="buyer-name" placeholder="Kiran Enterprises"/></div>
+      <div class="fg"><label>GSTIN/UIN</label><input class="inp inp-full" type="text" id="buyer-gstin" placeholder="29AAFFC8126N1ZZ" maxlength="15" style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase();autoDetectGST()"/></div>
+      <div class="fg" style="grid-column:1/-1;"><label>Address</label><textarea class="inp inp-full" id="buyer-addr" placeholder="Address, City, State" style="min-height:60px;"></textarea></div>
+      <div class="fg"><label>State Name &amp; Code</label><input class="inp inp-full" type="text" id="buyer-state" placeholder="Karnataka, Code : 29"/></div>
+      <div class="fg"><label>Phone / Email (optional)</label><input class="inp inp-full" type="text" id="buyer-contact" placeholder="+91 98765 43210"/></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Line Items ══ -->
+<div class="card">
+  <div class="ch">📋 Line Items</div>
+  <div class="tbl-wrap">
+    <table class="lt">
+      <thead>
+        <tr>
+          <th style="width:36px;text-align:center">#</th>
+          <th style="min-width:220px">Description · S/N · GST Slab</th>
+          <th style="width:78px">HSN/SAC</th>
+          <th style="width:72px">Qty</th>
+          <th style="width:46px">Per</th>
+          <th style="width:90px">Rate (₹)</th>
+          <th style="width:58px">Disc%</th>
+          <th style="width:100px;text-align:right;padding-right:12px">Amount (₹)</th>
+          <th style="width:32px"></th>
+        </tr>
+      </thead>
+      <tbody id="items-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Add/Remove buttons -->
+  <div style="display:flex;gap:10px;padding:12px 18px;flex-wrap:wrap;">
+    <button class="btn btn-ghost" onclick="addRow()">＋ Add Row</button>
+    <button class="btn btn-red" onclick="removeLastRow()">－ Remove Last</button>
+  </div>
+
+  <!-- GST Type toggle -->
+  <div style="padding:14px 18px 18px;background:#f0f6ff;border-top:1px solid #dbeafe;">
+    <div class="sec-lbl" style="margin-bottom:8px;">GST Type (applies to all rows)</div>
+    <div class="gst-bar">
+      <button class="gst-btn on" id="btn-igst" onclick="setGSTType('igst')">IGST (Inter-State)</button>
+      <button class="gst-btn" id="btn-cgst" onclick="setGSTType('cgst')">CGST + SGST (Intra-State)</button>
+    </div>
+    <div class="hint" id="gst-hint" style="margin-top:6px;">Enter buyer GSTIN to auto-detect · Rate is set per product row below</div>
+  </div>
+
+  <!-- Totals -->
+  <div class="tot-wrap">
+    <table class="tot-tbl">
+      <tr><td>Subtotal</td><td id="tot-sub">₹0.00</td></tr>
+      <tr class="gst-row" id="tr-igst"><td id="lbl-igst">IGST</td><td id="tot-igst">₹0.00</td></tr>
+      <tr class="gst-row" id="tr-cgst" style="display:none"><td id="lbl-cgst">CGST</td><td id="tot-cgst">₹0.00</td></tr>
+      <tr class="gst-row" id="tr-sgst" style="display:none"><td id="lbl-sgst">SGST</td><td id="tot-sgst">₹0.00</td></tr>
+      <tr class="grand"><td>Grand Total</td><td id="tot-grand">₹0.00</td></tr>
+    </table>
+  </div>
+
+  <!-- Notes — fixed -->
+  <div style="padding:0 18px 16px;">
+    <div class="fg">
+      <label>Notes / Terms &amp; Conditions</label>
+      <textarea class="inp inp-full inp-ro" id="notes" readonly>Payment in 30 days</textarea>
+    </div>
+  </div>
+  <div style="padding:0 18px 18px;">
+    <div class="fg">
+      <label>Declaration</label>
+      <textarea class="inp inp-full" id="declaration">We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.</textarea>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Signature ══ -->
+<div class="card">
+  <div class="ch">✍️ Authorised Signatory</div>
+  <div class="cb">
+    <div class="g2">
+      <div>
+        <span class="sec-lbl">Draw Signature</span>
+        <div class="sig-wrap">
+          <canvas id="sig-canvas" height="110"></canvas>
+          <div class="sig-ctrl">
+            <span>Size:</span>
+            <input type="range" id="sig-size" min="1" max="6" value="2" style="width:70px;margin:0 6px;"/>
+            <span>Colour:</span>
+            <input type="color" id="sig-color" value="#000000" style="width:28px;height:22px;border:none;background:none;cursor:pointer;padding:0;margin-left:4px;"/>
+            <button class="btn btn-red" style="padding:4px 11px;font-size:12px;margin-left:auto;" onclick="clearSig()">Clear</button>
+          </div>
+        </div>
+        <div class="hint" style="margin-top:5px;">Draw with mouse or touch</div>
+      </div>
+      <div>
+        <span class="sec-lbl">Signatory Info — Fixed</span>
+        <div style="background:#f0f6ff;border-radius:8px;padding:16px;border:1.5px solid #dbeafe;">
+          <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+            <div style="width:38px;height:38px;background:#1e4d8c;border-radius:8px;display:grid;place-items:center;font-size:18px;">✍️</div>
+            <div>
+              <div style="font-size:15px;font-weight:700;color:#0f2044;">Arjun Mahawat</div>
+              <div style="font-size:12px;color:#1e4d8c;font-weight:600;">Proprietor</div>
+            </div>
+          </div>
+          <div class="fg">
+            <label>Stamp / Seal (upload image)</label>
+            <input type="file" id="stamp-file" accept="image/*" onchange="handleStamp(event)" style="padding:6px;font-size:12px;background:#fff;border:1.5px solid #dde3ed;border-radius:7px;width:100%;font-family:inherit;"/>
+          </div>
+          <img id="stamp-img" src="" alt="" style="display:none;max-height:70px;margin-top:8px;border-radius:6px;border:1px solid #dde3ed;"/>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ Actions ══ -->
+<div class="actions">
+  <button class="btn btn-reset" onclick="resetForm()">🔄 Reset</button>
+  <button class="btn btn-wa" onclick="shareWA()">💬 WhatsApp</button>
+  <button class="btn btn-em" onclick="shareEmail()">✉️ Email</button>
+  <button class="btn btn-pdf" onclick="downloadPDF()">⬇ Download PDF</button>
+</div>
+
+</div><!-- /page -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════
+var gstType = 'igst';
+var stampDataURL = null;
+var sigDrawing = false;
+
+// ══════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', function() {
+  setDate();
+  addRow(); addRow(); addRow();
+  initSig();
+});
+
+function setDate() {
+  var d = new Date();
+  var m = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var s = pad(d.getDate()) + '-' + m[d.getMonth()] + '-' + String(d.getFullYear()).slice(-2);
+  document.getElementById('inv-date').value = s;
+}
+function pad(n){ return n < 10 ? '0'+n : ''+n; }
+
+// ══════════════════════════════════════════
+//  ADD ROW — pure DOM, no innerHTML
+// ══════════════════════════════════════════
+function addRow() {
+  var tb = document.getElementById('items-body');
+  var tr = document.createElement('tr');
+
+  // — Sl No —
+  var tdN = document.createElement('td');
+  tdN.style.textAlign = 'center';
+  tdN.style.color = '#94a3b8';
+  tdN.style.fontSize = '12px';
+  tdN.style.paddingTop = '12px';
+  tdN.style.width = '36px';
+  tdN.textContent = tb.rows.length + 1;
+  tr.appendChild(tdN);
+
+  // — Description cell (contains desc + S/N + GST slab) —
+  var tdD = document.createElement('td');
+  tdD.style.minWidth = '220px';
+  tdD.style.padding = '8px 6px';
+
+  var dInp = document.createElement('input');
+  dInp.type = 'text';
+  dInp.placeholder = 'Description of goods / service';
+  dInp.className = 'ic ic-desc desc';
+  tdD.appendChild(dInp);
+
+  // S/N row
+  var snDiv = document.createElement('div');
+  snDiv.className = 'sub-row';
+  var snLbl = document.createElement('span');
+  snLbl.className = 'sub-lbl';
+  snLbl.textContent = 'S/N:';
+  var snInp = document.createElement('input');
+  snInp.type = 'text';
+  snInp.placeholder = 'Serial No. e.g. SN1234567890';
+  snInp.className = 'ic ic-sn serial';
+  snInp.style.flex = '1';
+  snDiv.appendChild(snLbl);
+  snDiv.appendChild(snInp);
+  tdD.appendChild(snDiv);
+
+  // GST slab row
+  var gDiv = document.createElement('div');
+  gDiv.className = 'sub-row';
+  gDiv.style.marginBottom = '0';
+  var gLbl = document.createElement('span');
+  gLbl.className = 'sub-lbl';
+  gLbl.textContent = 'GST:';
+  var gSel = document.createElement('select');
+  gSel.className = 'ic-sel row-gst';
+  gSel.style.flex = '1';
+  var opts = ['0','5','12','18','28'];
+  for (var i = 0; i < opts.length; i++) {
+    var op = document.createElement('option');
+    op.value = opts[i];
+    op.textContent = opts[i] + '%';
+    if (opts[i] === '18') op.selected = true;
+    gSel.appendChild(op);
+  }
+  gSel.onchange = recalc;
+  gDiv.appendChild(gLbl);
+  gDiv.appendChild(gSel);
+  tdD.appendChild(gDiv);
+  tr.appendChild(tdD);
+
+  // — HSN —
+  tr.appendChild(makeCell('8471', 'hsn', '72px', false));
+  // — Qty —
+  tr.appendChild(makeCell('1', 'qty', '65px', true));
+  // — Per —
+  tr.appendChild(makeCell('Nos', 'per', '40px', false));
+  // — Rate —
+  tr.appendChild(makeCell('0.00', 'rate', '80px', true));
+  // — Disc —
+  tr.appendChild(makeCell('0', 'disc', '46px', true));
+
+  // — Amount —
+  var tdA = document.createElement('td');
+  tdA.className = 'amt-cell';
+  tdA.textContent = '₹0.00';
+  tdA.style.paddingRight = '10px';
+  tr.appendChild(tdA);
+
+  // — Delete —
+  var tdX = document.createElement('td');
+  tdX.style.paddingTop = '10px';
+  var xBtn = document.createElement('button');
+  xBtn.textContent = '✕';
+  xBtn.className = 'del-btn';
+  xBtn.onclick = function() { delRow(tr); };
+  tdX.appendChild(xBtn);
+  tr.appendChild(tdX);
+
+  tb.appendChild(tr);
+  renum();
+}
+
+function makeCell(ph, cls, w, calc) {
+  var td = document.createElement('td');
+  td.style.paddingTop = '10px';
+  var inp = document.createElement('input');
+  inp.type = 'text';
+  inp.placeholder = ph;
+  inp.className = 'ic ' + cls;
+  inp.style.width = w;
+  inp.style.textAlign = (cls === 'rate' || cls === 'disc' || cls === 'qty') ? 'right' : 'left';
+  if (calc) {
+    inp.oninput = function() {
+      var tr = inp.closest('tr');
+      var q  = parseQty(tr.querySelector('.qty').value);
+      var r  = parseFloat(tr.querySelector('.rate').value) || 0;
+      var d  = parseFloat(tr.querySelector('.disc').value) || 0;
+      tr.querySelector('.amt-cell').textContent = fmtINR(q * r * (1 - d/100));
+      recalc();
+    };
+  }
+  td.appendChild(inp);
+  return td;
+}
+
+function removeLastRow() {
+  var tb = document.getElementById('items-body');
+  if (tb.rows.length > 1) { tb.deleteRow(tb.rows.length - 1); renum(); recalc(); }
+}
+function delRow(tr) {
+  var tb = document.getElementById('items-body');
+  if (tb.rows.length <= 1) return;
+  tr.parentNode.removeChild(tr);
+  renum(); recalc();
+}
+function renum() {
+  var rows = document.querySelectorAll('#items-body tr');
+  for (var i = 0; i < rows.length; i++) rows[i].cells[0].textContent = i + 1;
+}
+function parseQty(s) { var m = s.match(/^[\d.]+/); return m ? parseFloat(m[0]) : 0; }
+
+// ══════════════════════════════════════════
+//  GST TYPE
+// ══════════════════════════════════════════
+function setGSTType(t) {
+  gstType = t;
+  document.getElementById('btn-igst').classList.toggle('on', t === 'igst');
+  document.getElementById('btn-cgst').classList.toggle('on', t === 'cgst');
+  document.getElementById('tr-igst').style.display = t === 'igst' ? '' : 'none';
+  document.getElementById('tr-cgst').style.display = t === 'cgst' ? '' : 'none';
+  document.getElementById('tr-sgst').style.display = t === 'cgst' ? '' : 'none';
+  recalc();
+}
+
+function autoDetectGST() {
+  var bg = document.getElementById('buyer-gstin').value.trim();
+  var hint = document.getElementById('gst-hint');
+  if (bg.length >= 2) {
+    if (bg.slice(0,2) === '24') {
+      setGSTType('cgst');
+      hint.textContent = '✔ Same state (Gujarat) → CGST + SGST';
+      hint.style.color = '#059669';
+    } else {
+      setGSTType('igst');
+      hint.textContent = '✔ Different state → IGST';
+      hint.style.color = '#2563b0';
+    }
+    return;
+  }
+  hint.textContent = 'Enter buyer GSTIN to auto-detect · Rate is set per product row below';
+  hint.style.color = '#94a3b8';
+}
+
+// ══════════════════════════════════════════
+//  RECALC
+// ══════════════════════════════════════════
+function recalc() {
+  var sub = 0, totalGST = 0;
+  var rows = document.querySelectorAll('#items-body tr');
+  for (var i = 0; i < rows.length; i++) {
+    var tr  = rows[i];
+    var q   = parseQty(tr.querySelector('.qty').value);
+    var r   = parseFloat(tr.querySelector('.rate').value) || 0;
+    var d   = parseFloat(tr.querySelector('.disc').value) || 0;
+    var g   = parseFloat(tr.querySelector('.row-gst').value) || 0;
+    var amt = q * r * (1 - d/100);
+    sub += amt;
+    totalGST += amt * g / 100;
+  }
+  set('tot-sub',   fmtINR(sub));
+  set('tot-grand', fmtINR(sub + totalGST));
+  if (gstType === 'igst') {
+    set('lbl-igst', 'IGST (mixed)');
+    set('tot-igst', fmtINR(totalGST));
+  } else {
+    set('lbl-cgst', 'CGST (mixed)');
+    set('lbl-sgst', 'SGST (mixed)');
+    set('tot-cgst', fmtINR(totalGST/2));
+    set('tot-sgst', fmtINR(totalGST/2));
+  }
+}
+function set(id, v) { document.getElementById(id).textContent = v; }
+
+// ══════════════════════════════════════════
+//  FORMAT
+// ══════════════════════════════════════════
+function fmtINR(n) {
+  if (isNaN(n)) return '₹0.00';
+  var parts = n.toFixed(2).split('.');
+  var int = parts[0], dec = parts[1];
+  var pos = int.length, res = '';
+  if (pos <= 3) { res = int; }
+  else { res = int.slice(-3); pos -= 3; while (pos > 0) { res = int.slice(Math.max(0,pos-2),pos) + ',' + res; pos -= 2; } }
+  return '₹' + res + '.' + dec;
+}
+function fmtNum(n) { return fmtINR(n).replace('₹',''); }
+function parseINR(s) { return parseFloat(String(s).replace(/[₹,]/g,'')) || 0; }
+
+// Amount in words
+function amtWords(n) {
+  if (!n) return 'Zero Only';
+  var a = ['','One','Two','Three','Four','Five','Six','Seven','Eight','Nine','Ten','Eleven','Twelve','Thirteen','Fourteen','Fifteen','Sixteen','Seventeen','Eighteen','Nineteen'];
+  var b = ['','','Twenty','Thirty','Forty','Fifty','Sixty','Seventy','Eighty','Ninety'];
+  function w(x) {
+    if (!x) return '';
+    if (x < 20) return a[x] + ' ';
+    if (x < 100) return b[Math.floor(x/10)] + ' ' + (x%10 ? a[x%10]+' ' : '');
+    return a[Math.floor(x/100)] + 'Hundred ' + (x%100 ? w(x%100) : '');
+  }
+  var cr = Math.floor(n/10000000), lk = Math.floor((n%10000000)/100000),
+      th = Math.floor((n%100000)/1000), rm = Math.floor(n%1000);
+  var ps = Math.round((n%1)*100);
+  var r = '';
+  if (cr) r += w(cr) + 'Crore ';
+  if (lk) r += w(lk) + 'Lakh ';
+  if (th) r += w(th) + 'Thousand ';
+  if (rm) r += w(rm);
+  r = r.trim();
+  if (ps) r += ' and ' + w(ps).trim() + ' Paise';
+  return r + ' Only';
+}
+
+// ══════════════════════════════════════════
+//  SIGNATURE
+// ══════════════════════════════════════════
+function initSig() {
+  var c = document.getElementById('sig-canvas');
+  c.width = c.parentElement.clientWidth || 400;
+  var ctx = c.getContext('2d');
+  ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  function pos(e) {
+    var r = c.getBoundingClientRect();
+    return e.touches
+      ? { x: e.touches[0].clientX - r.left, y: e.touches[0].clientY - r.top }
+      : { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  c.addEventListener('mousedown',  function(e){ sigDrawing=true; ctx.beginPath(); var p=pos(e); ctx.moveTo(p.x,p.y); e.preventDefault(); });
+  c.addEventListener('mousemove',  function(e){ if(!sigDrawing)return; ctx.lineWidth=document.getElementById('sig-size').value; ctx.strokeStyle=document.getElementById('sig-color').value; var p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); });
+  c.addEventListener('mouseup',    function(){ sigDrawing=false; });
+  c.addEventListener('mouseleave', function(){ sigDrawing=false; });
+  c.addEventListener('touchstart', function(e){ sigDrawing=true; ctx.beginPath(); var p=pos(e); ctx.moveTo(p.x,p.y); e.preventDefault(); }, {passive:false});
+  c.addEventListener('touchmove',  function(e){ if(!sigDrawing)return; ctx.lineWidth=document.getElementById('sig-size').value; ctx.strokeStyle=document.getElementById('sig-color').value; var p=pos(e); ctx.lineTo(p.x,p.y); ctx.stroke(); e.preventDefault(); }, {passive:false});
+  c.addEventListener('touchend',   function(){ sigDrawing=false; });
+}
+function clearSig() { var c=document.getElementById('sig-canvas'); c.getContext('2d').clearRect(0,0,c.width,c.height); }
+
+function handleStamp(e) {
+  var f = e.target.files[0]; if (!f) return;
+  var r = new FileReader();
+  r.onload = function(ev) {
+    stampDataURL = ev.target.result;
+    var img = document.getElementById('stamp-img');
+    img.src = stampDataURL; img.style.display = 'block';
+  };
+  r.readAsDataURL(f);
+}
+
+// ══════════════════════════════════════════
+//  SHARE
+// ══════════════════════════════════════════
+function shareWA() {
+  var no = document.getElementById('inv-no').value || 'Invoice';
+  var g  = document.getElementById('tot-grand').textContent;
+  var cl = document.getElementById('buyer-name').value || 'Client';
+  var dt = document.getElementById('inv-date').value || '';
+  var msg = 'Hi ' + cl + ',\n\nYour *Tax Invoice ' + no + '* for *' + g + '* is ready.\n' + (dt?'Date: '+dt+'\n':'') + '\nFrom: K Industries\nThank you!';
+  window.open('https://wa.me/?text=' + encodeURIComponent(msg), '_blank');
+}
+function shareEmail() {
+  var no = document.getElementById('inv-no').value || 'Invoice';
+  var g  = document.getElementById('tot-grand').textContent;
+  var cl = document.getElementById('buyer-name').value || '';
+  var sub  = encodeURIComponent('Tax Invoice ' + no + ' – ' + g);
+  var body = encodeURIComponent('Dear ' + cl + ',\n\nPlease find Tax Invoice ' + no + ' for ' + g + '.\n\nBest regards,\nK Industries');
+  window.location.href = 'mailto:?subject=' + sub + '&body=' + body;
+}
+
+// ══════════════════════════════════════════
+//  RESET
+// ══════════════════════════════════════════
+function resetForm() {
+  if (!confirm('Reset all invoice data?')) return;
+  ['inv-no','inv-date','vehicle-no','buyer-name','buyer-gstin','buyer-addr','buyer-state','buyer-contact','declaration'].forEach(function(id){
+    var el = document.getElementById(id);
+    if (el) el.value = (id === 'declaration') ? 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.' : (id === 'inv-no' ? 'KI/001/25' : '');
+  });
+  document.getElementById('items-body').innerHTML = '';
+  addRow(); addRow(); addRow();
+  setGSTType('igst');
+  clearSig();
+  var si = document.getElementById('stamp-img'); si.src = ''; si.style.display = 'none';
+  stampDataURL = null;
+  setDate();
+  toast('Form reset');
+}
+
+function toast(msg) {
+  var t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(function(){ t.classList.remove('show'); }, 2600);
+}
+
+// ══════════════════════════════════════════
+//  PDF DOWNLOAD
+// ══════════════════════════════════════════
+function downloadPDF() {
+  if (!window.jspdf || !window.jspdf.jsPDF) { alert('PDF library loading, please wait a moment…'); return; }
+  try {
+    var jsPDF = window.jspdf.jsPDF;
+    var doc = new jsPDF({ unit:'mm', format:'a4' });
+    var PW=210, PH=297, ML=10, MR=10, CW=PW-ML-MR;
+    function fl(r,g,b){ doc.setFillColor(r,g,b); }
+    function dc(r,g,b){ doc.setDrawColor(r,g,b); }
+    function tc(r,g,b){ doc.setTextColor(r,g,b); }
+    function ln(x1,y1,x2,y2){ doc.setLineWidth(0.3); dc(0,0,0); doc.line(x1,y1,x2,y2); }
+    function bx(x,y,w,h,s){ doc.rect(x,y,w,h,s||'S'); }
+    function tx(t,x,y,o){ doc.text(String(t||''),x,y,o||{}); }
+    function V(id){ var el=document.getElementById(id); return el ? el.value.trim() : ''; }
+
+    var invNo   = V('inv-no') || 'KI/001/25';
+    var invDate = V('inv-date') || '';
+    var y = 8;
+
+    /* TITLE */
+    doc.setFont('helvetica','bold'); doc.setFontSize(14); tc(0,0,0);
+    tx('GST Invoice', PW/2, y, {align:'center'});
+    y += 3; ln(ML,y,PW-MR,y); y += 2;
+
+    /* SELLER BOX */
+    var sbH = 34;
+    bx(ML,y,CW,sbH);
+    doc.setFont('helvetica','bold'); doc.setFontSize(11); tc(0,0,0);
+    tx('K Industries', ML+3, y+7);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); tc(60,60,60);
+    tx('Surajpole Gate', ML+3, y+13);
+    tx('Phone: +91 9588960138', ML+3, y+18.5);
+    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); tc(30,77,140);
+    tx('GSTIN/UIN: 24AAAGM0289C1ZP', ML+3, y+24);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(30,77,140);
+    tx('State: Gujarat, Code : 24', ML+3, y+30);
+    // Invoice No, Date, Vehicle No — right panel
+    var divX = ML + CW*0.62;
+    ln(divX, y, divX, y+sbH);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); tc(120,120,120);
+    tx('Invoice No.', divX+3, y+5);
+    tx('Date', divX+3, y+15);
+    tx('Vehicle No.', divX+3, y+25);
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); tc(0,0,0);
+    tx(invNo, divX+3, y+11);
+    tx(invDate, divX+3, y+21);
+    tx(V('vehicle-no')||'', divX+3, y+31);
+    y += sbH;
+
+    /* BUYER BOX — dynamic height */
+    var bName    = V('buyer-name')    || '';
+    var bAddr    = V('buyer-addr')    || '';
+    var bGSTIN   = V('buyer-gstin')   || '';
+    var bState   = V('buyer-state')   || '';
+    var bContact = V('buyer-contact') || '';
+    var bAddrL   = doc.splitTextToSize(bAddr, CW - 10);
+
+    /* Calculate how tall the box needs to be */
+    var bLines = 1          /* label */
+               + 1          /* name */
+               + bAddrL.length
+               + (bGSTIN   ? 1 : 0)
+               + (bState   ? 1 : 0)
+               + (bContact ? 1 : 0);
+    var LINE = 6;           /* mm per line */
+    var bbH  = Math.max(36, bLines * LINE + 8);
+
+    bx(ML, y, CW, bbH);
+
+    /* Label */
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); tc(120,120,120);
+    tx('Buyer (Bill to)', ML+3, y+5);
+
+    /* Name */
+    doc.setFont('helvetica','bold'); doc.setFontSize(10); tc(0,0,0);
+    var bCur = y + 12;
+    tx(bName, ML+3, bCur);
+
+    /* Address — each line gets LINE mm gap */
+    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); tc(0,0,0);
+    bCur += LINE + 1;
+    for (var ai=0; ai<bAddrL.length; ai++) {
+      tx(bAddrL[ai], ML+3, bCur);
+      bCur += LINE;
+    }
+
+    /* Extra gap before GSTIN */
+    bCur += 2;
+    if (bGSTIN) {
+      tx('GSTIN/UIN : ' + bGSTIN, ML+3, bCur);
+      bCur += LINE;
+    }
+    if (bState) {
+      tx('State : ' + bState, ML+3, bCur);
+      bCur += LINE;
+    }
+    if (bContact) {
+      tc(80,80,80);
+      tx('Ph: ' + bContact, ML+3, bCur);
+    }
+
+    y += bbH;
+
+    /* LINE ITEMS TABLE */
+    var cols = [
+      {l:'Sl\nNo.',  w:9,  a:'center'},
+      {l:'Description\nS/N / GST Slab', w:62, a:'left'},
+      {l:'HSN/\nSAC', w:14, a:'center'},
+      {l:'Qty',       w:16, a:'center'},
+      {l:'Rate',      w:18, a:'right'},
+      {l:'Per',       w:10, a:'center'},
+      {l:'Disc\n%',   w:10, a:'center'},
+      {l:'Amount',    w:CW-139, a:'right'},
+    ];
+    var cx = ML;
+    for (var ci=0; ci<cols.length; ci++) { cols[ci].x = cx; cx += cols[ci].w; }
+
+    var hH = 10;
+    fl(220,220,220); bx(ML,y,CW,hH,'F');
+    dc(0,0,0); doc.setLineWidth(0.3); bx(ML,y,CW,hH);
+    doc.setFont('helvetica','bold'); doc.setFontSize(8); tc(0,0,0);
+    for (var ci=0; ci<cols.length; ci++) {
+      var c = cols[ci];
+      if (ci > 0) { dc(180,180,180); doc.setLineWidth(0.2); doc.line(c.x,y,c.x,y+hH); }
+      var tx2 = c.a==='right' ? c.x+c.w-1.5 : c.a==='center' ? c.x+c.w/2 : c.x+1.5;
+      var lns = c.l.split('\n');
+      for (var li=0; li<lns.length; li++) tx(lns[li], tx2, y+3.5+li*3.5, {align:c.a==='center'?'center':c.a==='right'?'right':'left'});
+    }
+    y += hH;
+
+    /* Collect rows */
+    var dRows = [];
+    var bodyRows = document.querySelectorAll('#items-body tr');
+    for (var ri=0; ri<bodyRows.length; ri++) {
+      var tr2  = bodyRows[ri];
+      var desc = tr2.querySelector('.desc') ? tr2.querySelector('.desc').value : '';
+      var sn   = tr2.querySelector('.serial') ? tr2.querySelector('.serial').value : '';
+      var gst  = tr2.querySelector('.row-gst') ? parseFloat(tr2.querySelector('.row-gst').value)||0 : 0;
+      var hsn  = tr2.querySelector('.hsn') ? tr2.querySelector('.hsn').value : '';
+      var qty  = tr2.querySelector('.qty') ? tr2.querySelector('.qty').value : '';
+      var per  = tr2.querySelector('.per') ? tr2.querySelector('.per').value : '';
+      var rate = tr2.querySelector('.rate') ? parseFloat(tr2.querySelector('.rate').value)||0 : 0;
+      var disc = tr2.querySelector('.disc') ? parseFloat(tr2.querySelector('.disc').value)||0 : 0;
+      var q    = parseQty(qty);
+      var amt  = q * rate * (1 - disc/100);
+      if (desc || q || rate) dRows.push({n:ri+1, desc:desc, sn:sn, gst:gst, hsn:hsn, qty:qty, per:per, rate:rate, disc:disc, amt:amt});
+    }
+
+    /* Draw rows */
+    var rH = 18;
+    for (var ri=0; ri<dRows.length; ri++) {
+      var row = dRows[ri];
+      if (y + rH > PH - 70) { doc.addPage(); y = 10; }
+      if (ri%2===0) { fl(252,252,252); bx(ML,y,CW,rH,'F'); }
+      dc(180,180,180); doc.setLineWidth(0.2); bx(ML,y,CW,rH);
+      for (var ci=0; ci<cols.length; ci++) { if(ci>0){ doc.setLineWidth(0.2); dc(200,200,200); doc.line(cols[ci].x,y,cols[ci].x,y+rH); } }
+
+      tc(0,0,0);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5);
+      tx(row.n, cols[0].x+4.5, y+6, {align:'center'});
+
+      // Description 3-line cell
+      doc.setFont('helvetica','bold'); doc.setFontSize(8.5); tc(0,0,0);
+      var dTxt = row.desc.length > 40 ? row.desc.slice(0,39)+'…' : row.desc;
+      tx(dTxt, cols[1].x+1.5, y+5.5);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); tc(60,80,130);
+      tx(row.sn ? 'S/N: '+row.sn : '', cols[1].x+1.5, y+10.5);
+      doc.setFont('helvetica','bold'); doc.setFontSize(7.5);
+      tc(row.gst>=18?30:60, row.gst>=18?77:140, row.gst>=18?140:80);
+      tx('GST: '+row.gst+'%', cols[1].x+1.5, y+15.5);
+
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); tc(0,0,0);
+      tx(row.hsn, cols[2].x+7, y+6, {align:'center'});
+      doc.setFont('helvetica','bold');
+      tx(row.qty, cols[3].x+8, y+6, {align:'center'});
+      doc.setFont('helvetica','normal');
+      tx(fmtNum(row.rate), cols[4].x+cols[4].w-1.5, y+6, {align:'right'});
+      tx(row.per||'',  cols[5].x+5, y+6, {align:'center'});
+      tx(row.disc?String(row.disc):'', cols[6].x+5, y+6, {align:'center'});
+      doc.setFont('helvetica','bold'); tc(15,40,80);
+      tx(fmtNum(row.amt), cols[7].x+cols[7].w-1.5, y+6, {align:'right'});
+      y += rH;
+    }
+
+    /* GST rows inline */
+    if (dRows.length > 0) {
+      var gstMap = {};
+      for (var ri=0; ri<dRows.length; ri++) {
+        var row = dRows[ri];
+        var k = row.gst;
+        if (!gstMap[k]) gstMap[k] = 0;
+        gstMap[k] += row.amt * row.gst / 100;
+      }
+      var keys = Object.keys(gstMap);
+      for (var ki=0; ki<keys.length; ki++) {
+        var rate = keys[ki];
+        var gAmt = gstMap[rate];
+        if (parseFloat(rate) === 0) continue;
+        var lbls = gstType === 'igst' ? ['IGST '+rate+'%'] : ['CGST '+parseFloat(rate)/2+'%', 'SGST '+parseFloat(rate)/2+'%'];
+        for (var li=0; li<lbls.length; li++) {
+          if (y+8 > PH-70) { doc.addPage(); y=10; }
+          dc(180,180,180); doc.setLineWidth(0.2); bx(ML,y,CW,8);
+          for (var ci=0; ci<cols.length; ci++) if(ci>0){ dc(200,200,200); doc.line(cols[ci].x,y,cols[ci].x,y+8); }
+          doc.setFont('helvetica','bold'); doc.setFontSize(8.5); tc(5,100,70);
+          /* label goes in description column, right-aligned */
+          tx(lbls[li], cols[1].x+cols[1].w-2, y+5.5, {align:'right'});
+          /* amount goes in amount column */
+          tc(0,0,0);
+          tx(fmtNum(lbls.length===1?gAmt:gAmt/2), cols[7].x+cols[7].w-1.5, y+5.5, {align:'right'});
+          y += 8;
+        }
+      }
+    }
+
+    /* TOTAL ROW */
+    if (y+9 > PH-60) { doc.addPage(); y=10; }
+    fl(230,230,230); bx(ML,y,CW,9,'F'); dc(0,0,0); doc.setLineWidth(0.3); bx(ML,y,CW,9);
+    for (var ci=0; ci<cols.length; ci++) if(ci>0){ dc(180,180,180); doc.setLineWidth(0.2); doc.line(cols[ci].x,y,cols[ci].x,y+9); }
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); tc(0,0,0);
+    tx('Total', cols[2].x-2, y+6, {align:'right'});
+    var grandTotal = parseINR(document.getElementById('tot-grand').textContent);
+    tx(fmtNum(grandTotal), cols[7].x+cols[7].w-1.5, y+6, {align:'right'});
+    y += 9;
+
+    /* AMOUNT IN WORDS */
+    if (y+14 > PH-55) { doc.addPage(); y=10; }
+    bx(ML,y,CW,14);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); tc(100,100,100); tx('Amount Chargeable (in words)',ML+2,y+4.5);
+    doc.setFont('helvetica','bold'); doc.setFontSize(9); tc(0,0,0); tx(amtWords(grandTotal),ML+2,y+10.5);
+    doc.setFont('helvetica','italic'); doc.setFontSize(8); tc(100,100,100); tx('E. & O.E',PW-MR-2,y+10.5,{align:'right'});
+    y += 14;
+
+    /* HSN TAX SUMMARY */
+    if (y+28 > PH-40) { doc.addPage(); y=10; }
+    var hc = [
+      {l:'HSN/SAC',x:ML,w:26,a:'left'},
+      {l:'Taxable\nValue',x:ML+26,w:24,a:'right'},
+      {l:'Central Tax\nRate',x:ML+50,w:15,a:'center'},
+      {l:'Central Tax\nAmount',x:ML+65,w:22,a:'right'},
+      {l:'State Tax\nRate',x:ML+87,w:15,a:'center'},
+      {l:'State Tax\nAmount',x:ML+102,w:22,a:'right'},
+      {l:'Total Tax\nAmount',x:ML+124,w:CW-124,a:'right'},
+    ];
+    fl(220,220,220); bx(ML,y,CW,10,'F'); dc(0,0,0); doc.setLineWidth(0.3); bx(ML,y,CW,10);
+    doc.setFont('helvetica','bold'); doc.setFontSize(7.5); tc(0,0,0);
+    for (var i=0; i<hc.length; i++) {
+      if(i>0){ dc(180,180,180); doc.setLineWidth(0.2); doc.line(hc[i].x,y,hc[i].x,y+10); }
+      var ht = hc[i].a==='right'?hc[i].x+hc[i].w-1.5:hc[i].a==='center'?hc[i].x+hc[i].w/2:hc[i].x+1.5;
+      var hl = hc[i].l.split('\n');
+      for (var li=0; li<hl.length; li++) tx(hl[li],ht,y+3.5+li*3.5,{align:hc[i].a==='center'?'center':hc[i].a==='right'?'right':'left'});
+    }
+    y += 10;
+
+    /* HSN data rows */
+    var hsnMap = {};
+    for (var ri=0; ri<dRows.length; ri++) {
+      var row = dRows[ri];
+      var k = row.hsn || '—';
+      if (!hsnMap[k]) hsnMap[k] = {taxable:0, gstAmt:0, rate:row.gst};
+      hsnMap[k].taxable += row.amt;
+      hsnMap[k].gstAmt  += row.amt * row.gst / 100;
+    }
+    var sub2=0, taxTot=0;
+    var hkeys = Object.keys(hsnMap);
+    for (var hi=0; hi<hkeys.length; hi++) {
+      var hk = hkeys[hi]; var hd = hsnMap[hk];
+      sub2 += hd.taxable; taxTot += hd.gstAmt;
+      if (y+8 > PH-35) { doc.addPage(); y=10; }
+      dc(180,180,180); doc.setLineWidth(0.2); bx(ML,y,CW,8);
+      for (var i=0; i<hc.length; i++) if(i>0){ doc.line(hc[i].x,y,hc[i].x,y+8); }
+      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); tc(0,0,0);
+      tx(hk, hc[0].x+1.5, y+5.5);
+      tx(fmtNum(hd.taxable), hc[1].x+hc[1].w-1.5, y+5.5, {align:'right'});
+      var h2 = hd.rate/2;
+      var cR = gstType==='cgst' ? h2+'%' : hd.rate+'%';
+      var cA = gstType==='cgst' ? hd.gstAmt/2 : hd.gstAmt;
+      tx(cR, hc[2].x+hc[2].w/2, y+5.5, {align:'center'});
+      tx(fmtNum(cA), hc[3].x+hc[3].w-1.5, y+5.5, {align:'right'});
+      if (gstType==='cgst') {
+        tx(h2+'%', hc[4].x+hc[4].w/2, y+5.5, {align:'center'});
+        tx(fmtNum(hd.gstAmt/2), hc[5].x+hc[5].w-1.5, y+5.5, {align:'right'});
+      } else {
+        tx('—', hc[4].x+hc[4].w/2, y+5.5, {align:'center'});
+      }
+      tx(fmtNum(hd.gstAmt), hc[6].x+hc[6].w-1.5, y+5.5, {align:'right'});
+      y += 8;
+    }
+    /* HSN total row */
+    fl(230,230,230); bx(ML,y,CW,8,'F'); dc(0,0,0); doc.setLineWidth(0.3); bx(ML,y,CW,8);
+    for (var i=0; i<hc.length; i++) if(i>0){ dc(180,180,180); doc.setLineWidth(0.2); doc.line(hc[i].x,y,hc[i].x,y+8); }
+    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); tc(0,0,0);
+    tx('Total', hc[0].x+1.5, y+5.5);
+    tx(fmtNum(sub2), hc[1].x+hc[1].w-1.5, y+5.5, {align:'right'});
+    tx(fmtNum(gstType==='cgst'?taxTot/2:taxTot), hc[3].x+hc[3].w-1.5, y+5.5, {align:'right'});
+    if (gstType==='cgst') tx(fmtNum(taxTot/2), hc[5].x+hc[5].w-1.5, y+5.5, {align:'right'});
+    tx(fmtNum(taxTot), hc[6].x+hc[6].w-1.5, y+5.5, {align:'right'});
+    y += 8;
+
+    /* TAX IN WORDS */
+    if (y+8 > PH-30) { doc.addPage(); y=10; }
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(0,0,0);
+    tx('Tax Amount (in words) : ', ML+2, y+5);
+    doc.setFont('helvetica','bold');
+    tx(amtWords(taxTot), ML+44, y+5);
+    y += 8;
+
+    /* NOTES */
+    if (y+10 > PH-38) { doc.addPage(); y=10; }
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(60,60,60);
+    tx('Note: Payment in 30 days', ML+2, y+5);
+    y += 8;
+
+    /* DECLARATION + SIGNATURE */
+    var dH = 28;
+    if (y+dH > PH-14) { doc.addPage(); y=10; }
+    bx(ML,y,CW,dH); ln(ML+CW/2,y,ML+CW/2,y+dH);
+    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); tc(100,100,100); tx('Declaration',ML+2,y+5);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(0,0,0);
+    var decl = V('declaration') || 'We declare that this invoice shows the actual price of the goods described and that all particulars are true and correct.';
+    var dLines = doc.splitTextToSize(decl, CW/2-6);
+    doc.text(dLines, ML+2, y+10);
+
+    var sX = ML+CW/2+2;
+    doc.setFont('helvetica','bold'); doc.setFontSize(8.5); tc(0,0,0);
+    tx('for K Industries', PW-MR-2, y+6, {align:'right'});
+
+    /* Signature image */
+    var sigC = document.getElementById('sig-canvas');
+    try {
+      var si = sigC.toDataURL('image/png');
+      var tmp = document.createElement('canvas'); tmp.width=1; tmp.height=1;
+      var tc2 = tmp.getContext('2d'); tc2.drawImage(sigC,0,0,sigC.width,sigC.height,0,0,1,1);
+      if (tc2.getImageData(0,0,1,1).data[3] > 10) doc.addImage(si,'PNG',sX+2,y+7,CW/2-14,14);
+    } catch(e){}
+    if (stampDataURL) { try { doc.addImage(stampDataURL,'PNG',PW-MR-24,y+5,20,18); } catch(e){} }
+
+    ln(sX+2,y+dH-6,PW-MR-2,y+dH-6);
+    doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(0,0,0);
+    tx('Arjun Mahawat', PW-MR-2, y+dH-8, {align:'right'});
+    doc.setFontSize(7.5); tc(80,80,80);
+    tx('Proprietor — K Industries', PW-MR-2, y+dH-3, {align:'right'});
+    y += dH;
+
+    /* FOOTER on all pages */
+    var nPages = doc.getNumberOfPages();
+    for (var pi=1; pi<=nPages; pi++) {
+      doc.setPage(pi);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); tc(130,130,130);
+      tx('This is a Computer Generated Invoice', PW/2, PH-5, {align:'center'});
+    }
+
+    doc.save(invNo.replace(/[^a-zA-Z0-9\-\/]/g,'_') + '_Invoice.pdf');
+    toast('PDF downloaded!');
+
+    /* ── Save to history ── */
+    saveToHistory(invNo, invDate, V('buyer-name'), V('buyer-gstin'), document.getElementById('tot-grand').textContent);
+
+  } catch(err) {
+    console.error(err);
+    alert('PDF Error: ' + err.message);
+  }
+}
+
+// ══════════════════════════════════════════
+//  BILL HISTORY — localStorage
+// ══════════════════════════════════════════
+var HIST_KEY = 'ki_invoices_v1';
+
+function saveToHistory(invNo, invDate, buyer, gstin, total) {
+  var history = getHistory();
+  var record = {
+    id:     Date.now(),
+    invNo:  invNo,
+    date:   invDate,
+    buyer:  buyer  || '(No name)',
+    gstin:  gstin  || '',
+    total:  total  || '₹0.00'
+  };
+  history.unshift(record); // newest first
+  localStorage.setItem(HIST_KEY, JSON.stringify(history));
+}
+
+function getHistory() {
+  try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); }
+  catch(e) { return []; }
+}
+
+function deleteFromHistory(id) {
+  var history = getHistory().filter(function(r){ return r.id !== id; });
+  localStorage.setItem(HIST_KEY, JSON.stringify(history));
+  renderHistory();
+}
+
+function clearAllHistory() {
+  if (!confirm('Delete ALL saved bill history? This cannot be undone.')) return;
+  localStorage.removeItem(HIST_KEY);
+  renderHistory();
+}
+
+function openHistory() {
+  document.getElementById('hist-overlay').style.display = 'block';
+  document.getElementById('hist-panel').style.display   = 'flex';
+  document.getElementById('hist-search').value = '';
+  renderHistory();
+}
+
+function closeHistory() {
+  document.getElementById('hist-overlay').style.display = 'none';
+  document.getElementById('hist-panel').style.display   = 'none';
+}
+
+function renderHistory() {
+  var query   = (document.getElementById('hist-search').value || '').toLowerCase();
+  var history = getHistory();
+
+  /* Filter by search */
+  var filtered = history.filter(function(r) {
+    return (r.buyer  || '').toLowerCase().indexOf(query) > -1 ||
+           (r.invNo  || '').toLowerCase().indexOf(query) > -1 ||
+           (r.gstin  || '').toLowerCase().indexOf(query) > -1;
+  });
+
+  /* Update count */
+  var countEl = document.getElementById('hist-count');
+  countEl.textContent = history.length + ' bill' + (history.length !== 1 ? 's' : '') + ' saved' +
+    (filtered.length !== history.length ? ' · ' + filtered.length + ' match' : '');
+
+  /* Render list */
+  var list = document.getElementById('hist-list');
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="hist-empty">' +
+      '<div>📋</div>' +
+      '<div>' + (history.length === 0
+        ? 'No bills saved yet.<br>Download a PDF to save your first bill.'
+        : 'No results for "' + escHtml(query) + '"') +
+      '</div></div>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < filtered.length; i++) {
+    var r = filtered[i];
+    html += '<div class="hcard">' +
+      '<div class="hcard-top">' +
+        '<span class="hcard-no">🧾 ' + escHtml(r.invNo) + '</span>' +
+        '<span class="hcard-amt">' + escHtml(r.total) + '</span>' +
+        '<button class="hcard-del" onclick="deleteFromHistory(' + r.id + ')" title="Delete this record">✕</button>' +
+      '</div>' +
+      '<div class="hcard-buyer">👤 ' + escHtml(r.buyer) + (r.gstin ? ' &nbsp;·&nbsp; <span style="color:#1e4d8c;font-size:11.5px;">' + escHtml(r.gstin) + '</span>' : '') + '</div>' +
+      '<div class="hcard-date">📅 ' + escHtml(r.date) + '</div>' +
+    '</div>';
+  }
+  list.innerHTML = html;
+}
+
+function escHtml(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+// ══════════════════════════════════════════
+//  PARTY BOOK — localStorage
+// ══════════════════════════════════════════
+var PB_KEY = 'ki_parties_v1';
+
+function getParties() {
+  try { return JSON.parse(localStorage.getItem(PB_KEY) || '[]'); }
+  catch(e) { return []; }
+}
+
+function saveParties(list) {
+  localStorage.setItem(PB_KEY, JSON.stringify(list));
+}
+
+/* Open panel */
+function openPartyBook() {
+  document.getElementById('pb-overlay').style.display = 'block';
+  document.getElementById('pb-panel').style.display   = 'flex';
+  hideAddPartyForm();
+  document.getElementById('pb-search').value = '';
+  renderParties();
+}
+
+/* Close panel */
+function closePartyBook() {
+  document.getElementById('pb-overlay').style.display = 'none';
+  document.getElementById('pb-panel').style.display   = 'none';
+}
+
+/* Show add/edit form */
+function showAddPartyForm(party) {
+  var form = document.getElementById('pb-form');
+  form.style.display = 'block';
+  document.getElementById('pb-form-title').textContent = party ? 'Edit Party' : 'Add New Party';
+  document.getElementById('pb-edit-id').value    = party ? party.id    : '';
+  document.getElementById('pb-f-name').value     = party ? party.name    : '';
+  document.getElementById('pb-f-gstin').value    = party ? party.gstin   : '';
+  document.getElementById('pb-f-addr').value     = party ? party.addr    : '';
+  document.getElementById('pb-f-state').value    = party ? party.state   : '';
+  document.getElementById('pb-f-contact').value  = party ? party.contact : '';
+  document.getElementById('pb-f-name').focus();
+}
+
+function hideAddPartyForm() {
+  document.getElementById('pb-form').style.display = 'none';
+}
+
+/* Save new or edited party */
+function saveParty() {
+  var name = document.getElementById('pb-f-name').value.trim();
+  if (!name) { alert('Party name is required.'); document.getElementById('pb-f-name').focus(); return; }
+
+  var parties = getParties();
+  var editId  = document.getElementById('pb-edit-id').value;
+  var record  = {
+    id:      editId ? parseInt(editId) : Date.now(),
+    name:    name,
+    gstin:   document.getElementById('pb-f-gstin').value.trim().toUpperCase(),
+    addr:    document.getElementById('pb-f-addr').value.trim(),
+    state:   document.getElementById('pb-f-state').value.trim(),
+    contact: document.getElementById('pb-f-contact').value.trim()
+  };
+
+  if (editId) {
+    /* Update existing */
+    for (var i = 0; i < parties.length; i++) {
+      if (parties[i].id === record.id) { parties[i] = record; break; }
+    }
+  } else {
+    parties.unshift(record); /* newest first */
+  }
+
+  saveParties(parties);
+  hideAddPartyForm();
+  renderParties();
+  toast(editId ? 'Party updated!' : 'Party saved!');
+}
+
+/* Delete a party */
+function deleteParty(id) {
+  if (!confirm('Remove this party from Party Book?')) return;
+  saveParties(getParties().filter(function(p){ return p.id !== id; }));
+  renderParties();
+}
+
+/* Load party into buyer form */
+function useParty(id) {
+  var parties = getParties();
+  for (var i = 0; i < parties.length; i++) {
+    if (parties[i].id === id) {
+      var p = parties[i];
+      document.getElementById('buyer-name').value    = p.name    || '';
+      document.getElementById('buyer-gstin').value   = p.gstin   || '';
+      document.getElementById('buyer-addr').value    = p.addr    || '';
+      document.getElementById('buyer-state').value   = p.state   || '';
+      document.getElementById('buyer-contact').value = p.contact || '';
+      autoDetectGST();
+      closePartyBook();
+      toast('Loaded: ' + p.name);
+      break;
+    }
+  }
+}
+
+/* Save current buyer form as a new party */
+function saveCurrentBuyerAsParty() {
+  var name = document.getElementById('buyer-name').value.trim();
+  if (!name) { alert('Please fill in the Buyer Name first.'); return; }
+
+  /* Check if already exists */
+  var parties = getParties();
+  for (var i = 0; i < parties.length; i++) {
+    if (parties[i].name.toLowerCase() === name.toLowerCase()) {
+      if (!confirm('"' + name + '" already exists in Party Book. Update their details?')) return;
+      parties[i].gstin   = document.getElementById('buyer-gstin').value.trim().toUpperCase();
+      parties[i].addr    = document.getElementById('buyer-addr').value.trim();
+      parties[i].state   = document.getElementById('buyer-state').value.trim();
+      parties[i].contact = document.getElementById('buyer-contact').value.trim();
+      saveParties(parties);
+      toast('Party updated: ' + name);
+      return;
+    }
+  }
+
+  /* New party */
+  parties.unshift({
+    id:      Date.now(),
+    name:    name,
+    gstin:   document.getElementById('buyer-gstin').value.trim().toUpperCase(),
+    addr:    document.getElementById('buyer-addr').value.trim(),
+    state:   document.getElementById('buyer-state').value.trim(),
+    contact: document.getElementById('buyer-contact').value.trim()
+  });
+  saveParties(parties);
+  toast('Party saved: ' + name);
+}
+
+/* Render party list */
+function renderParties() {
+  var query   = (document.getElementById('pb-search').value || '').toLowerCase();
+  var parties = getParties();
+  var filtered = parties.filter(function(p) {
+    return (p.name  ||'').toLowerCase().indexOf(query) > -1 ||
+           (p.gstin ||'').toLowerCase().indexOf(query) > -1 ||
+           (p.state ||'').toLowerCase().indexOf(query) > -1;
+  });
+
+  /* Count */
+  document.getElementById('pb-count').textContent =
+    parties.length + ' part' + (parties.length === 1 ? 'y' : 'ies') + ' saved' +
+    (filtered.length !== parties.length ? ' · ' + filtered.length + ' match' : '');
+
+  var list = document.getElementById('pb-list');
+
+  if (filtered.length === 0) {
+    list.innerHTML = '<div class="hist-empty">' +
+      '<div>👥</div>' +
+      '<div>' + (parties.length === 0
+        ? 'No parties saved yet.<br>Click <b>＋ Add Party</b> or use <b>💾 Save as Party</b><br>in the Buyer section.'
+        : 'No results for "' + escHtml(query) + '"') +
+      '</div></div>';
+    return;
+  }
+
+  var html = '';
+  for (var i = 0; i < filtered.length; i++) {
+    var p = filtered[i];
+    var addrShort = (p.addr || '').replace(/\n/g,' ');
+    html +=
+      '<div class="pcard" onclick="useParty(' + p.id + ')" title="Click to load into invoice">' +
+        '<div class="pcard-top">' +
+          '<div>' +
+            '<div class="pcard-name">' + escHtml(p.name) + '</div>' +
+            (p.gstin ? '<div class="pcard-gstin">' + escHtml(p.gstin) + '</div>' : '') +
+          '</div>' +
+          '<div class="pcard-actions" onclick="event.stopPropagation()">' +
+            '<button class="pcard-btn pcard-use" onclick="useParty(' + p.id + ')">⚡ Use</button>' +
+            '<button class="pcard-btn pcard-edit" onclick="showAddPartyForm(' + escAttr(p) + ')">✏️</button>' +
+            '<button class="pcard-btn pcard-del" onclick="deleteParty(' + p.id + ')">✕</button>' +
+          '</div>' +
+        '</div>' +
+        (addrShort ? '<div class="pcard-addr">📍 ' + escHtml(addrShort) + '</div>' : '') +
+        '<div class="pcard-meta">' +
+          (p.state   ? '🏛 ' + escHtml(p.state)   + '&nbsp;&nbsp;' : '') +
+          (p.contact ? '📞 ' + escHtml(p.contact) : '') +
+        '</div>' +
+      '</div>';
+  }
+  list.innerHTML = html;
+}
+
+/* Helper: pass party object into inline onclick safely */
+function escAttr(p) {
+  var obj = {id:p.id,name:p.name,gstin:p.gstin,addr:p.addr,state:p.state,contact:p.contact};
+  return "JSON.parse(decodeURIComponent('" + encodeURIComponent(JSON.stringify(obj)) + "'))";
+}
+
+// ══════════════════════════════════════════
+//  PWA — Register Service Worker
+// ══════════════════════════════════════════
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('sw.js')
+      .then(function(reg) { console.log('SW registered:', reg.scope); })
+      .catch(function(err) { console.log('SW registration failed:', err); });
+  });
+}
+</script>
+</body>
+</html>
