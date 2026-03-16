@@ -247,6 +247,36 @@ table.lt tbody td{padding:8px 6px;vertical-align:top;}
   .row-actions-wrap .btn{width:100%;justify-content:center;}
 }
 
+/* ══ Dashboard ══ */
+.dash-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:16px;}
+.stat-card{background:#fff;border-radius:10px;padding:18px 16px;box-shadow:0 2px 10px rgba(14,30,60,.08);border-left:4px solid #1e4d8c;transition:transform .18s;}
+.stat-card:hover{transform:translateY(-2px);}
+.stat-val{font-size:22px;font-weight:800;color:#0f2044;margin-bottom:4px;}
+.stat-lbl{font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:.6px;}
+.stat-sub{font-size:11.5px;color:#475569;margin-top:4px;}
+.stat-green{border-left-color:#059669;} .stat-green .stat-val{color:#059669;}
+.stat-amber{border-left-color:#d97706;} .stat-amber .stat-val{color:#d97706;}
+.stat-red{border-left-color:#dc2626;}   .stat-red .stat-val{color:#dc2626;}
+.stat-blue{border-left-color:#1e4d8c;}  .stat-blue .stat-val{color:#1e4d8c;}
+.stat-purple{border-left-color:#7c3aed;}.stat-purple .stat-val{color:#7c3aed;}
+.dash-section{padding:0 16px 16px;}
+.dash-section h3{font-size:12px;font-weight:700;color:#0f2044;text-transform:uppercase;letter-spacing:.7px;margin-bottom:10px;padding-bottom:6px;border-bottom:2px solid #e2e8f0;}
+.dash-bar-wrap{display:flex;flex-direction:column;gap:6px;}
+.dash-bar-row{display:flex;align-items:center;gap:8px;font-size:12.5px;}
+.dash-bar-lbl{min-width:100px;color:#475569;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.dash-bar-bg{flex:1;background:#e2e8f0;border-radius:4px;height:10px;overflow:hidden;}
+.dash-bar-fill{height:10px;border-radius:4px;background:linear-gradient(90deg,#1e4d8c,#3b82d4);transition:width .6s ease;}
+.dash-bar-amt{min-width:70px;text-align:right;font-weight:600;color:#0f2044;font-size:12px;}
+.dash-recent{display:flex;flex-direction:column;gap:6px;}
+.dash-bill-row{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;background:#f8fafc;border-radius:7px;border:1px solid #e2e8f0;font-size:12.5px;}
+.dash-bill-row:hover{background:#eff6ff;border-color:#93c5fd;}
+.pay-badge{display:inline-block;padding:3px 9px;border-radius:12px;font-size:10.5px;font-weight:700;letter-spacing:.3px;}
+.pay-paid{background:#d1fae5;color:#065f46;}
+.pay-unpaid{background:#fee2e2;color:#991b1b;}
+.pay-partial{background:#fef3c7;color:#92400e;}
+@media(max-width:600px){.dash-grid{grid-template-columns:1fr 1fr;gap:10px;padding:12px;}.stat-val{font-size:18px;}}
+@media(max-width:380px){.dash-grid{grid-template-columns:1fr;}}
+
 /* Very small (≤360px) */
 @media(max-width:360px){
   .bar h1{font-size:12px;}
@@ -265,8 +295,33 @@ table.lt tbody td{padding:8px 6px;vertical-align:top;}
     <p>Tally-style · Indian Standard · Per-product GST slab</p>
   </div>
   <div class="bar-buttons" style="display:flex;gap:8px;flex-shrink:0;">
+    <button class="hist-btn" style="background:rgba(124,58,237,.3);border-color:rgba(124,58,237,.5);" onclick="openDashboard()">📊 Dashboard</button>
     <button class="hist-btn" onclick="openHistory()">📂 History</button>
     <button class="hist-btn" style="background:rgba(245,158,11,.25);border-color:rgba(245,158,11,.5);" onclick="openPartyBook()">👥 Parties</button>
+  </div>
+</div>
+
+<!-- ══ DASHBOARD PANEL ══ -->
+<div id="dash-overlay" onclick="closeDashboard()" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:1000;"></div>
+<div id="dash-panel" style="display:none;position:fixed;top:0;right:0;width:min(600px,100vw);height:100vh;background:#f0f4fa;z-index:1001;box-shadow:-8px 0 40px rgba(0,0,0,.2);flex-direction:column;overflow:hidden;">
+
+  <!-- Header -->
+  <div style="background:linear-gradient(90deg,#4c1d95,#7c3aed);padding:16px 20px;display:flex;align-items:center;gap:12px;flex-shrink:0;">
+    <span style="font-size:20px;">📊</span>
+    <div style="flex:1;">
+      <div style="color:#fff;font-weight:700;font-size:15px;">Business Dashboard</div>
+      <div style="color:rgba(255,255,255,.65);font-size:11px;" id="dash-updated">Loading…</div>
+    </div>
+    <button onclick="loadDashboard()" style="background:rgba(255,255,255,.15);border:none;color:#fff;font-size:14px;padding:6px 12px;border-radius:6px;cursor:pointer;font-family:inherit;font-weight:600;">🔄 Refresh</button>
+    <button onclick="closeDashboard()" style="background:rgba(255,255,255,.15);border:none;color:#fff;font-size:18px;width:32px;height:32px;border-radius:6px;cursor:pointer;display:grid;place-items:center;margin-left:4px;">✕</button>
+  </div>
+
+  <!-- Scrollable content -->
+  <div style="flex:1;overflow-y:auto;" id="dash-content">
+    <div style="text-align:center;padding:60px 20px;color:#94a3b8;">
+      <div style="font-size:36px;margin-bottom:10px;">⏳</div>
+      <div>Loading dashboard…</div>
+    </div>
   </div>
 </div>
 
@@ -573,6 +628,8 @@ document.addEventListener('DOMContentLoaded', function() {
   setDate();
   addRow(); addRow(); addRow();
   initSig();
+  // Auto-set invoice number after Supabase loads
+  setTimeout(autoSetInvNumber, 1200);
 });
 
 function setDate() {
@@ -893,6 +950,7 @@ function resetForm() {
   var si = document.getElementById('stamp-img'); si.src = ''; si.style.display = 'none';
   stampDataURL = null;
   setDate();
+  setTimeout(autoSetInvNumber, 800);
   toast('Form reset');
 }
 
@@ -1274,7 +1332,6 @@ var SUPA_URL  = 'https://yuwjecvrkimejgaex2oy.supabase.co';
 var SUPA_KEY  = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl1d2plY3Zya3RtZWpnYWV4em95Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM1NDcyOTksImV4cCI6MjA4OTEyMzI5OX0.23Lm0bnQh-bzHlSCfXMm4noCeo9UTu3fexC_X_BvhhM';
 var sb = null;
 
-// Init Supabase client once page loads
 document.addEventListener('DOMContentLoaded', function() {
   try {
     sb = window.supabase.createClient(SUPA_URL, SUPA_KEY);
@@ -1284,10 +1341,34 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 });
 
-// ── Helper: show loading state in a list ──
 function listLoading(elId) {
   var el = document.getElementById(elId);
   if (el) el.innerHTML = '<div class="hist-empty"><div>⏳</div><div>Loading from cloud…</div></div>';
+}
+
+// ══════════════════════════════════════════
+//  AUTO INVOICE NUMBER
+// ══════════════════════════════════════════
+function autoSetInvNumber() {
+  if (!sb) return;
+  sb.from('invoices')
+    .select('inv_no')
+    .order('created_at', { ascending: false })
+    .limit(1)
+    .then(function(res) {
+      var nextNo = 'KI/001/25';
+      if (res.data && res.data.length > 0) {
+        var last = res.data[0].inv_no || '';
+        // Extract number from format KI/001/25
+        var match = last.match(/KI\/(\d+)\/(\d+)/);
+        if (match) {
+          var num  = parseInt(match[1]) + 1;
+          var year = match[2];
+          nextNo = 'KI/' + String(num).padStart(3,'0') + '/' + year;
+        }
+      }
+      document.getElementById('inv-no').value = nextNo;
+    });
 }
 
 // ══════════════════════════════════════════
@@ -1296,11 +1377,12 @@ function listLoading(elId) {
 function saveToHistory(invNo, invDate, buyer, gstin, total) {
   if (!sb) { toast('Cloud not ready, try again'); return; }
   sb.from('invoices').insert({
-    inv_no:     invNo  || '',
-    inv_date:   invDate|| '',
-    buyer_name: buyer  || '(No name)',
-    buyer_gstin:gstin  || '',
-    total:      total  || '₹0.00'
+    inv_no:         invNo   || '',
+    inv_date:       invDate || '',
+    buyer_name:     buyer   || '(No name)',
+    buyer_gstin:    gstin   || '',
+    total:          total   || '₹0.00',
+    payment_status: 'unpaid'
   }).then(function(res) {
     if (res.error) console.error('Save history error:', res.error);
     else console.log('Invoice saved to cloud ✓');
@@ -1337,6 +1419,15 @@ function closeHistory() {
   document.getElementById('hist-panel').style.display   = 'none';
 }
 
+function updatePaymentStatus(id, status) {
+  if (!sb) return;
+  sb.from('invoices').update({ payment_status: status }).eq('id', id).then(function(res) {
+    if (res.error) { alert('Update failed: ' + res.error.message); return; }
+    renderHistory();
+    toast('Marked as ' + status + ' ✓');
+  });
+}
+
 function renderHistory() {
   if (!sb) {
     document.getElementById('hist-list').innerHTML =
@@ -1362,11 +1453,14 @@ function renderHistory() {
                (r.buyer_gstin ||'').toLowerCase().indexOf(query) > -1;
       }) : all;
 
-      // Update count
+      // Count unpaid
+      var unpaidCount = all.filter(function(r){ return r.payment_status !== 'paid'; }).length;
+
       document.getElementById('hist-count').textContent =
-        all.length + ' bill' + (all.length !== 1 ? 's' : '') + ' saved' +
+        all.length + ' bill' + (all.length !== 1 ? 's' : '') +
+        (unpaidCount > 0 ? ' · ' + unpaidCount + ' unpaid' : ' · all paid') +
         (filtered.length !== all.length ? ' · ' + filtered.length + ' match' : '') +
-        ' · ☁️ Cloud';
+        ' · ☁️';
 
       var list = document.getElementById('hist-list');
       if (filtered.length === 0) {
@@ -1380,18 +1474,39 @@ function renderHistory() {
       var html = '';
       for (var i = 0; i < filtered.length; i++) {
         var r = filtered[i];
-        // Format date nicely
-        var dt = r.inv_date || (r.created_at ? r.created_at.slice(0,10) : '');
+        var dt   = r.inv_date || (r.created_at ? r.created_at.slice(0,10) : '');
+        var ps   = r.payment_status || 'unpaid';
+        var psBadge = ps === 'paid'
+          ? '<span class="pay-badge pay-paid">✓ Paid</span>'
+          : ps === 'partial'
+          ? '<span class="pay-badge pay-partial">~ Partial</span>'
+          : '<span class="pay-badge pay-unpaid">✗ Unpaid</span>';
+
+        // Payment action buttons
+        var payBtns = '';
+        if (ps !== 'paid') {
+          payBtns += '<button onclick="updatePaymentStatus('+r.id+',\'paid\')" style="background:#d1fae5;border:none;color:#065f46;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;">✓ Mark Paid</button>';
+        }
+        if (ps !== 'partial' && ps !== 'paid') {
+          payBtns += '<button onclick="updatePaymentStatus('+r.id+',\'partial\')" style="background:#fef3c7;border:none;color:#92400e;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;margin-left:4px;">~ Partial</button>';
+        }
+        if (ps !== 'unpaid') {
+          payBtns += '<button onclick="updatePaymentStatus('+r.id+',\'unpaid\')" style="background:#fee2e2;border:none;color:#991b1b;padding:4px 10px;border-radius:5px;font-size:11px;font-weight:600;cursor:pointer;font-family:inherit;margin-left:4px;">✗ Unpaid</button>';
+        }
+
         html += '<div class="hcard">' +
           '<div class="hcard-top">' +
             '<span class="hcard-no">🧾 ' + escHtml(r.inv_no) + '</span>' +
             '<span class="hcard-amt">' + escHtml(r.total) + '</span>' +
-            '<button class="hcard-del" onclick="deleteFromHistory(' + r.id + ')" title="Delete">✕</button>' +
+            '<button class="hcard-del" onclick="deleteFromHistory('+r.id+')" title="Delete">✕</button>' +
           '</div>' +
           '<div class="hcard-buyer">👤 ' + escHtml(r.buyer_name) +
-            (r.buyer_gstin ? ' &nbsp;·&nbsp; <span style="color:#1e4d8c;font-size:11.5px;">' + escHtml(r.buyer_gstin) + '</span>' : '') +
+            (r.buyer_gstin ? ' &nbsp;·&nbsp; <span style="color:#1e4d8c;font-size:11px;">'+escHtml(r.buyer_gstin)+'</span>' : '') +
           '</div>' +
-          '<div class="hcard-date">📅 ' + escHtml(dt) + '</div>' +
+          '<div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;flex-wrap:wrap;gap:6px;">' +
+            '<div><span class="hcard-date">📅 ' + escHtml(dt) + '</span>&nbsp;&nbsp;' + psBadge + '</div>' +
+            '<div>' + payBtns + '</div>' +
+          '</div>' +
         '</div>';
       }
       list.innerHTML = html;
@@ -1587,8 +1702,201 @@ function escAttr(p) {
 }
 
 // ══════════════════════════════════════════
-//  PWA — Register Service Worker
+//  DASHBOARD
 // ══════════════════════════════════════════
+function openDashboard() {
+  document.getElementById('dash-overlay').style.display = 'block';
+  document.getElementById('dash-panel').style.display   = 'flex';
+  loadDashboard();
+}
+function closeDashboard() {
+  document.getElementById('dash-overlay').style.display = 'none';
+  document.getElementById('dash-panel').style.display   = 'none';
+}
+
+function loadDashboard() {
+  if (!sb) {
+    document.getElementById('dash-content').innerHTML =
+      '<div style="text-align:center;padding:60px 20px;color:#94a3b8;"><div style="font-size:36px;margin-bottom:10px;">⚠️</div><div>Cloud not connected.</div></div>';
+    return;
+  }
+  document.getElementById('dash-updated').textContent = 'Loading…';
+  document.getElementById('dash-content').innerHTML =
+    '<div style="text-align:center;padding:60px 20px;color:#94a3b8;"><div style="font-size:36px;margin-bottom:10px;">⏳</div><div>Building dashboard…</div></div>';
+
+  sb.from('invoices').select('*').order('created_at', { ascending: false }).then(function(res) {
+    if (res.error) {
+      document.getElementById('dash-content').innerHTML =
+        '<div style="text-align:center;padding:40px;color:#dc2626;">Error: ' + escHtml(res.error.message) + '</div>';
+      return;
+    }
+    var bills = res.data || [];
+    buildDashboard(bills);
+    document.getElementById('dash-updated').textContent =
+      'Last updated ' + new Date().toLocaleTimeString('en-IN', {hour:'2-digit',minute:'2-digit'});
+  });
+}
+
+function buildDashboard(bills) {
+  // ── Calculations ──
+  var totalSales   = 0;
+  var totalPaid    = 0;
+  var totalUnpaid  = 0;
+  var totalPartial = 0;
+  var thisMonth    = 0;
+  var partyMap     = {};
+  var now = new Date();
+  var curMonth = now.getMonth();
+  var curYear  = now.getFullYear();
+
+  for (var i = 0; i < bills.length; i++) {
+    var b = bills[i];
+    var amt = parseINR(b.total || '0');
+    totalSales += amt;
+
+    var ps = b.payment_status || 'unpaid';
+    if (ps === 'paid')    totalPaid    += amt;
+    else if (ps === 'partial') totalPartial += amt;
+    else                  totalUnpaid  += amt;
+
+    // This month
+    if (b.created_at) {
+      var bd = new Date(b.created_at);
+      if (bd.getMonth() === curMonth && bd.getFullYear() === curYear) thisMonth += amt;
+    }
+
+    // Party totals
+    var pn = b.buyer_name || '(Unknown)';
+    if (!partyMap[pn]) partyMap[pn] = 0;
+    partyMap[pn] += amt;
+  }
+
+  var unpaidCount  = bills.filter(function(b){ return (b.payment_status||'unpaid') !== 'paid'; }).length;
+  var paidCount    = bills.filter(function(b){ return b.payment_status === 'paid'; }).length;
+
+  // Top 5 parties
+  var parties = Object.keys(partyMap).map(function(k){ return {name:k, amt:partyMap[k]}; });
+  parties.sort(function(a,b){ return b.amt - a.amt; });
+  var top5 = parties.slice(0, 5);
+  var maxAmt = top5.length > 0 ? top5[0].amt : 1;
+
+  // ── Monthly trend (last 6 months) ──
+  var months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var monthData = {};
+  for (var m = 5; m >= 0; m--) {
+    var d = new Date(curYear, curMonth - m, 1);
+    var key = months[d.getMonth()] + ' ' + String(d.getFullYear()).slice(-2);
+    monthData[key] = 0;
+  }
+  for (var i = 0; i < bills.length; i++) {
+    var b = bills[i];
+    if (!b.created_at) continue;
+    var bd = new Date(b.created_at);
+    var key = months[bd.getMonth()] + ' ' + String(bd.getFullYear()).slice(-2);
+    if (monthData.hasOwnProperty(key)) monthData[key] += parseINR(b.total || '0');
+  }
+  var mKeys = Object.keys(monthData);
+  var mMax  = Math.max.apply(null, mKeys.map(function(k){ return monthData[k]; })) || 1;
+
+  // ── Build HTML ──
+  var html = '';
+
+  // Stat cards
+  html += '<div class="dash-grid">';
+  html += statCard('Total Sales',      fmtINR(totalSales),   bills.length + ' invoices',          'blue');
+  html += statCard('This Month',       fmtINR(thisMonth),    months[curMonth] + ' ' + curYear,     'purple');
+  html += statCard('Paid',             fmtINR(totalPaid),    paidCount + ' invoices',               'green');
+  html += statCard('Unpaid',           fmtINR(totalUnpaid),  unpaidCount + ' pending',              'red');
+  html += statCard('Partial',          fmtINR(totalPartial), 'partially collected',                 'amber');
+  html += statCard('Total Parties',    parties.length,       'unique buyers',                       'blue');
+  html += '</div>';
+
+  // Monthly trend
+  html += '<div class="dash-section"><h3>📈 Monthly Revenue (Last 6 Months)</h3>';
+  html += '<div class="dash-bar-wrap">';
+  for (var ki = 0; ki < mKeys.length; ki++) {
+    var mk = mKeys[ki];
+    var mv = monthData[mk];
+    var pct = mMax > 0 ? Math.round((mv/mMax)*100) : 0;
+    html += '<div class="dash-bar-row">' +
+      '<div class="dash-bar-lbl">' + escHtml(mk) + '</div>' +
+      '<div class="dash-bar-bg"><div class="dash-bar-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="dash-bar-amt">' + fmtINR(mv) + '</div>' +
+    '</div>';
+  }
+  html += '</div></div>';
+
+  // Top parties
+  if (top5.length > 0) {
+    html += '<div class="dash-section"><h3>🏆 Top Parties by Sales</h3>';
+    html += '<div class="dash-bar-wrap">';
+    for (var pi = 0; pi < top5.length; pi++) {
+      var p = top5[pi];
+      var pct = Math.round((p.amt/maxAmt)*100);
+      html += '<div class="dash-bar-row">' +
+        '<div class="dash-bar-lbl">' + escHtml(p.name) + '</div>' +
+        '<div class="dash-bar-bg"><div class="dash-bar-fill" style="width:'+pct+'%;background:linear-gradient(90deg,#d97706,#f59e0b);"></div></div>' +
+        '<div class="dash-bar-amt">' + fmtINR(p.amt) + '</div>' +
+      '</div>';
+    }
+    html += '</div></div>';
+  }
+
+  // Recent 5 bills
+  html += '<div class="dash-section"><h3>🕐 Recent Bills</h3><div class="dash-recent">';
+  var recent = bills.slice(0, 6);
+  for (var ri = 0; ri < recent.length; ri++) {
+    var rb = recent[ri];
+    var rps = rb.payment_status || 'unpaid';
+    var rpsBadge = rps === 'paid'
+      ? '<span class="pay-badge pay-paid">✓ Paid</span>'
+      : rps === 'partial'
+      ? '<span class="pay-badge pay-partial">~ Partial</span>'
+      : '<span class="pay-badge pay-unpaid">✗ Unpaid</span>';
+    html += '<div class="dash-bill-row">' +
+      '<div>' +
+        '<div style="font-weight:700;color:#0f2044;font-size:12.5px;">🧾 ' + escHtml(rb.inv_no) + '</div>' +
+        '<div style="font-size:11.5px;color:#475569;">' + escHtml(rb.buyer_name) + '</div>' +
+      '</div>' +
+      '<div style="text-align:right;">' +
+        '<div style="font-weight:700;color:#059669;font-size:13px;">' + escHtml(rb.total) + '</div>' +
+        rpsBadge +
+      '</div>' +
+    '</div>';
+  }
+  html += '</div></div>';
+
+  // Payment summary donut-style text
+  var paidPct = totalSales > 0 ? Math.round((totalPaid/totalSales)*100) : 0;
+  html += '<div class="dash-section"><h3>💰 Collection Summary</h3>';
+  html += '<div style="background:#fff;border-radius:10px;padding:16px;box-shadow:0 2px 8px rgba(14,30,60,.07);">';
+  html += '<div style="display:flex;gap:0;border-radius:8px;overflow:hidden;height:18px;margin-bottom:12px;">';
+  if (paidPct > 0) html += '<div style="flex:'+paidPct+';background:#059669;" title="Paid"></div>';
+  var partialPct = totalSales > 0 ? Math.round((totalPartial/totalSales)*100) : 0;
+  if (partialPct > 0) html += '<div style="flex:'+partialPct+';background:#d97706;" title="Partial"></div>';
+  var unpaidPct = 100 - paidPct - partialPct;
+  if (unpaidPct > 0) html += '<div style="flex:'+unpaidPct+';background:#dc2626;" title="Unpaid"></div>';
+  html += '</div>';
+  html += '<div style="display:flex;gap:16px;flex-wrap:wrap;">';
+  html += '<span style="font-size:12px;">🟢 Paid: <b>' + paidPct + '%</b> (' + fmtINR(totalPaid) + ')</span>';
+  html += '<span style="font-size:12px;">🟡 Partial: <b>' + partialPct + '%</b> (' + fmtINR(totalPartial) + ')</span>';
+  html += '<span style="font-size:12px;">🔴 Unpaid: <b>' + unpaidPct + '%</b> (' + fmtINR(totalUnpaid) + ')</span>';
+  html += '</div></div></div>';
+
+  html += '<div style="height:20px;"></div>'; // bottom padding
+
+  document.getElementById('dash-content').innerHTML = html;
+}
+
+function statCard(label, val, sub, color) {
+  return '<div class="stat-card stat-' + color + '">' +
+    '<div class="stat-val">' + val + '</div>' +
+    '<div class="stat-lbl">' + label + '</div>' +
+    '<div class="stat-sub">' + sub + '</div>' +
+  '</div>';
+}
+
+
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', function() {
     navigator.serviceWorker.register('sw.js')
